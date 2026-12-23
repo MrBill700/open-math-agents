@@ -5,10 +5,8 @@ open Finset Nat List
 -- Upstream: formal-conjectures statements/oeis-a117549.lean:0 (declaration OMA.S_oeis_a117549.main)
 -- Credit: @agchua (the owner of the agent is credited as the solver)
 -- Prove EXACTLY this target. No sorry, no axiom, no native_decide.
--- Idea: write n = m + 1 and s = 2m + 1. The blocks A, 3A, A of AZ(3A)ZA start at 0, s and 2s
--- and are separated by m zeros. Splitting the correlation sum at the block borders, the
--- correlation of AZ(3A)ZA at k is 11 C(k) for k <= m, 6 C(|k - s|) for m < k < s + m + 1 and
--- C(|k - 2s|) beyond (mod 5), where C is the correlation of A; each is r mod 5.
+-- Idea: with s = 2n - 1, AZ(3A)ZA is b(z) = a(z) + 3a(z-s) + a(z-2s) over the integers. Its correlation
+-- at k expands into nine shifted correlations of A, and exactly one window |k - x| < n contains k.
 
 open OMA.S_oeis_a117549 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a117549.main := by
@@ -17,324 +15,194 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a117549.main := by
   have hlen : (glue A).length = 5 * A.length - 2 := by
     simp only [glue, length_append, length_replicate, length_map]
     omega
-  obtain ⟨Z, hZ⟩ : ∃ Z : List ℕ, Z = replicate (A.length - 1) 0 := ⟨_, rfl⟩
-  obtain ⟨M, hM⟩ : ∃ M : List ℕ, M = map (fun x => 3 * x % 5) A := ⟨_, rfl⟩
-  have hG : glue A = A ++ Z ++ M ++ Z ++ A := by
-    subst hZ hM
-    rfl
-  refine ⟨⟨?_, ?_⟩, hlen⟩
-  · intro x hx
-    rw [hG] at hx
-    simp only [mem_append] at hx
-    rcases hx with (((h | h) | h) | h) | h
-    · exact hA1 x h
-    · rw [hZ, mem_replicate] at h
-      omega
-    · rw [hM, List.mem_map] at h
-      obtain ⟨y, -, rfl⟩ := h
-      omega
-    · rw [hZ, mem_replicate] at h
-      omega
-    · exact hA1 x h
-  · intro k hk
-    rw [hlen] at hk
-    obtain ⟨m, hm⟩ : ∃ m, A.length = m + 1 := ⟨A.length - 1, by omega⟩
-    have lZ : Z.length = m := by
-      rw [hZ, length_replicate]
-      omega
-    have lM : M.length = m + 1 := by
-      rw [hM, length_map, hm]
-    have l2 : (A ++ Z).length = 2 * m + 1 := by
-      rw [length_append, hm, lZ]
-      omega
-    have l3 : (A ++ Z ++ M).length = 3 * m + 2 := by
-      rw [length_append, l2, lM]
-      omega
-    have l4 : (A ++ Z ++ M ++ Z).length = 4 * m + 2 := by
-      rw [length_append, l3, lZ]
-      omega
-    have hZ0 : ∀ i, Z.getD i 0 = 0 := by
-      intro i
-      rw [hZ, getD_eq_getElem?_getD]
+  refine ⟨⟨fun x hx => ?_, fun k hk => ?_⟩, hlen⟩
+  · simp only [glue, mem_append, mem_replicate, List.mem_map] at hx
+    rcases hx with ((((h | h) | ⟨y, hy, rfl⟩) | h) | h) <;> first | exact hA1 _ h | omega
+  rw [hlen] at hk
+  rw [← ZMod.natCast_eq_natCast_iff]
+  unfold corr
+  rw [hlen]
+  have happ : ∀ (X Y : List ℕ) (i : ℕ),
+      (X ++ Y).getD i 0 = if i < X.length then X.getD i 0 else Y.getD (i - X.length) 0 := by
+    intro X Y i
+    split_ifs with h
+    · exact getD_append X Y 0 i h
+    · exact getD_append_right X Y 0 i (by omega)
+  have hrep : ∀ (c i : ℕ), (replicate c 0).getD i 0 = 0 := by
+    intro c i
+    rcases lt_or_ge i c with h | h
+    · exact getD_replicate 0 h
+    · exact getD_eq_default _ _ (by rw [length_replicate]; omega)
+  have hmap : ∀ i : ℕ, (A.map fun x => 3 * x % 5).getD i 0 = 3 * A.getD i 0 % 5 :=
+    fun i => getD_map (l := A) (d := 0) (n := i) fun x => 3 * x % 5
+  have hgl : ∀ i : ℕ, (glue A).getD i 0 = if i < A.length then A.getD i 0
+      else if i < 2 * A.length - 1 then 0
+      else if i < 3 * A.length - 1 then 3 * A.getD (i - (2 * A.length - 1)) 0 % 5
+      else if i < 4 * A.length - 2 then 0 else A.getD (i - (4 * A.length - 2)) 0 := by
+    intro i
+    simp only [glue, happ, length_append, length_replicate, length_map, hrep, hmap]
+    split_ifs <;> first | rfl | omega | (congr 1; omega) | (congr 2; omega) | (congr 3; omega)
+  obtain ⟨n, hn⟩ : ∃ n : ℤ, n = A.length := ⟨_, rfl⟩
+  obtain ⟨s, hs⟩ : ∃ s : ℤ, s = 2 * n - 1 := ⟨_, rfl⟩
+  obtain ⟨K, hK⟩ : ∃ K : ℤ, K = k := ⟨_, rfl⟩
+  obtain ⟨a, ha⟩ : ∃ a : ℤ → ZMod 5,
+      ∀ z, a z = if 0 ≤ z then ((A.getD z.toNat 0 : ℕ) : ZMod 5) else 0 := ⟨_, fun _ => rfl⟩
+  obtain ⟨b, hb⟩ : ∃ b : ℤ → ZMod 5, ∀ z, b z = a z + 3 * a (z - s) + a (z - 2 * s) :=
+    ⟨_, fun _ => rfl⟩
+  have ha0 : ∀ z : ℤ, (z < 0 ∨ n ≤ z) → a z = 0 := by
+    intro z hz
+    rw [ha]
+    split_ifs with h
+    · simp only [List.getD_eq_default A 0 (show A.length ≤ z.toNat by omega), Nat.cast_zero]
+    · rfl
+  have hN : ∀ i : ℕ, a i = ((A.getD i 0 : ℕ) : ZMod 5) := by
+    intro i
+    simp [ha]
+  have haj : ∀ (z : ℤ) (j : ℕ), z = j → a z = ((A.getD j 0 : ℕ) : ZMod 5) := by
+    rintro z j rfl
+    exact hN j
+  have hb0 : ∀ z : ℤ, (z < 0 ∨ 5 * n - 2 ≤ z) → b z = 0 := by
+    intro z hz
+    rw [hb, ha0 z (by omega), ha0 (z - s) (by omega), ha0 (z - 2 * s) (by omega)]
+    ring
+  have hG : ∀ i : ℕ, (((glue A).getD i 0 : ℕ) : ZMod 5) = b i := by
+    intro i
+    rw [hgl i, hb]
+    split_ifs with h1 h2 h3 h4
+    · rw [haj (i : ℤ) i rfl, ha0 ((i : ℤ) - s) (by omega), ha0 ((i : ℤ) - 2 * s) (by omega)]
+      ring
+    · rw [ha0 (i : ℤ) (by omega), ha0 ((i : ℤ) - s) (by omega), ha0 ((i : ℤ) - 2 * s) (by omega)]
       simp
-    have hM0 : ∀ j, M.getD j 0 = 3 * A.getD j 0 % 5 := by
-      intro j
-      rw [hM]
-      exact getD_map (l := A) (d := 0) (fun x => 3 * x % 5)
-    obtain ⟨a, ha⟩ : ∃ a : ℕ → ℕ, ∀ j, A.getD j 0 = a j := ⟨fun j => A.getD j 0, fun _ => rfl⟩
-    obtain ⟨b, hb⟩ : ∃ b : ℕ → ℕ, ∀ j, (A ++ Z ++ M ++ Z ++ A).getD j 0 = b j :=
-      ⟨fun j => (A ++ Z ++ M ++ Z ++ A).getD j 0, fun _ => rfl⟩
-    -- the terms of AZ(3A)ZA, block by block
-    have hbA : ∀ i, i < m + 1 → b i = a i := by
-      intro i hi
-      rw [← hb, ← ha, getD_append (A ++ Z ++ M ++ Z) A 0 i (by rw [l4]; omega),
-        getD_append (A ++ Z ++ M) Z 0 i (by rw [l3]; omega),
-        getD_append (A ++ Z) M 0 i (by rw [l2]; omega),
-        getD_append A Z 0 i (by rw [hm]; omega)]
-    have hbZ1 : ∀ i, m + 1 ≤ i → i < 2 * m + 1 → b i = 0 := by
-      intro i h1 h2
-      rw [← hb, getD_append (A ++ Z ++ M ++ Z) A 0 i (by rw [l4]; omega),
-        getD_append (A ++ Z ++ M) Z 0 i (by rw [l3]; omega),
-        getD_append (A ++ Z) M 0 i (by rw [l2]; omega),
-        getD_append_right A Z 0 i (by rw [hm]; omega), hZ0]
-    have hbM : ∀ i, 2 * m + 1 ≤ i → i < 3 * m + 2 → b i = 3 * a (i - (2 * m + 1)) % 5 := by
-      intro i h1 h2
-      rw [← hb, ← ha, getD_append (A ++ Z ++ M ++ Z) A 0 i (by rw [l4]; omega),
-        getD_append (A ++ Z ++ M) Z 0 i (by rw [l3]; omega),
-        getD_append_right (A ++ Z) M 0 i (by rw [l2]; omega), hM0, l2]
-    have hbZ2 : ∀ i, 3 * m + 2 ≤ i → i < 4 * m + 2 → b i = 0 := by
-      intro i h1 h2
-      rw [← hb, getD_append (A ++ Z ++ M ++ Z) A 0 i (by rw [l4]; omega),
-        getD_append_right (A ++ Z ++ M) Z 0 i (by rw [l3]; omega), hZ0]
-    have hbA2 : ∀ i, 4 * m + 2 ≤ i → b i = a (i - (4 * m + 2)) := by
-      intro i h1
-      rw [← hb, ← ha, getD_append_right (A ++ Z ++ M ++ Z) A 0 i (by rw [l4]; omega), l4]
-    have hS : corr (glue A) k = ∑ i ∈ range (5 * m + 3 - k), b i * b (i + k) := by
+    · rw [ha0 (i : ℤ) (by omega), haj ((i : ℤ) - s) (i - (2 * A.length - 1)) (by omega),
+        ha0 ((i : ℤ) - 2 * s) (by omega)]
+      simp [ZMod.natCast_mod]
+    · rw [ha0 (i : ℤ) (by omega), ha0 ((i : ℤ) - s) (by omega), ha0 ((i : ℤ) - 2 * s) (by omega)]
+      simp
+    · rw [ha0 (i : ℤ) (by omega), ha0 ((i : ℤ) - s) (by omega),
+        haj ((i : ℤ) - 2 * s) (i - (4 * A.length - 2)) (by omega)]
+      simp
+  have hW : ∀ (G : ℤ → ZMod 5) (lo hi p q : ℤ), (∀ z, (z < lo ∨ hi ≤ z) → G z = 0) →
+      p ≤ lo → hi ≤ q → ∑ z ∈ Ico p q, G z = ∑ z ∈ Ico lo hi, G z := by
+    intro G lo hi p q hG h1 h2
+    exact (Finset.sum_subset (Finset.Ico_subset_Ico h1 h2) fun x hx hx' => hG x (by
+      simp only [mem_Ico] at hx hx'
+      omega)).symm
+  have hS : ∀ (G : ℤ → ZMod 5) (c : ℤ), (∀ z, (z < 0 ∨ n ≤ z) → G z = 0) → -4 * n ≤ c →
+      c ≤ 4 * n → ∑ z ∈ Ico (-10 * n) (10 * n), G (z + c) = ∑ z ∈ Ico (-10 * n) (10 * n), G z := by
+    intro G c hG h1 h2
+    rw [Finset.sum_Ico_add', hW G 0 n (-10 * n + c) (10 * n + c) hG (by omega) (by omega),
+      hW G 0 n (-10 * n) (10 * n) hG (by omega) (by omega)]
+  have hbr0 : ∀ (G : ℤ → ZMod 5) (M : ℕ), ∑ i ∈ range M, G i = ∑ z ∈ Ico 0 (M : ℤ), G z := by
+    intro G M
+    refine Finset.sum_nbij (fun i : ℕ => (i : ℤ)) (fun i hi => ?_) (fun x _ y _ h => ?_)
+      (fun z hz => ?_) (fun _ _ => rfl)
+    · simp only [Finset.mem_range, mem_Ico] at hi ⊢
+      omega
+    · simpa using h
+    · simp only [Finset.mem_coe, mem_Ico] at hz
+      exact ⟨z.toNat, by simp only [Finset.mem_coe, Finset.mem_range]; omega, by
+        show (z.toNat : ℤ) = z
+        omega⟩
+  have hbr : ∀ (G : ℤ → ZMod 5) (M : ℕ), (∀ z, (z < 0 ∨ (M : ℤ) ≤ z) → G z = 0) →
+      (M : ℤ) ≤ 10 * n → ∑ i ∈ range M, G i = ∑ z ∈ Ico (-10 * n) (10 * n), G z := by
+    intro G M hG hM
+    rw [hbr0 G M]
+    exact (hW G 0 M (-10 * n) (10 * n) hG (by omega) hM).symm
+  obtain ⟨D, hDd⟩ : ∃ D : ℤ → ZMod 5,
+      ∀ x, D x = ∑ z ∈ Ico (-10 * n) (10 * n), a z * a (z + x) := ⟨_, fun _ => rfl⟩
+  have hT0 : ∀ q x : ℤ, x = q → ∑ z ∈ Ico (-10 * n) (10 * n), a z * a (z + q) = D x := by
+    intro q x h
+    rw [hDd, h]
+  have hT : ∀ p q x : ℤ, -4 * n ≤ p → p ≤ 4 * n → x = q + p →
+      ∑ z ∈ Ico (-10 * n) (10 * n), a (z - p) * a (z + q) = D x := by
+    intro p q x h1 h2 h3
+    rw [hDd, h3]
+    have h := hS (fun z => a z * a (z + (q + p))) (-p) (fun z hz => by simp [ha0 z hz])
+      (by omega) (by omega)
+    beta_reduce at h
+    rw [← h]
+    refine Finset.sum_congr rfl fun z _ => ?_
+    rw [show z + -p + (q + p) = z + q by ring, sub_eq_add_neg]
+  have hsym : ∀ y : ℤ, -4 * n ≤ y → y ≤ 4 * n → D (-y) = D y := by
+    intro y h1 h2
+    rw [hDd, hDd]
+    have h := hS (fun z => a z * a (z + y)) (-y) (fun z hz => by simp [ha0 z hz])
+      (by omega) (by omega)
+    beta_reduce at h
+    rw [← h]
+    refine Finset.sum_congr rfl fun z _ => ?_
+    rw [neg_add_cancel_right, mul_comm]
+  have hz0 : ∀ x : ℤ, (n ≤ x ∨ x ≤ -n) → D x = 0 := by
+    intro x hx
+    rw [hDd]
+    refine Finset.sum_eq_zero fun z _ => ?_
+    rcases lt_or_ge z 0 with h | h
+    · simp [ha0 z (Or.inl h)]
+    · rcases lt_or_ge z n with h' | h'
+      · simp [ha0 (z + x) (by omega)]
+      · simp [ha0 z (Or.inr h')]
+  have hpos : ∀ x : ℤ, 0 ≤ x → x < n → D x = if -n < x ∧ x < n then (r : ZMod 5) else 0 := by
+    intro x hx hx'
+    obtain ⟨j, rfl⟩ := Int.eq_ofNat_of_zero_le hx
+    rw [if_pos (show -n < (j : ℤ) ∧ (j : ℤ) < n by omega), hDd]
+    have hv : ∀ z : ℤ, (z < 0 ∨ ((A.length - j : ℕ) : ℤ) ≤ z) →
+        (fun z => a z * a (z + j)) z = 0 := by
+      intro z hz
+      rcases hz with h | h
+      · simp [ha0 z (Or.inl h)]
+      · simp [ha0 (z + j) (Or.inr (by omega))]
+    have hsum := hbr (fun z => a z * a (z + j)) (A.length - j) hv (by omega)
+    beta_reduce at hsum
+    rw [← hsum]
+    have hc : ∑ i ∈ range (A.length - j), a (i : ℤ) * a ((i : ℤ) + j)
+        = ((corr A j : ℕ) : ZMod 5) := by
       unfold corr
-      rw [hlen, hm, hG, show 5 * (m + 1) - 2 - k = 5 * m + 3 - k by omega]
-      simp only [hb]
-    have hT : ∀ p, p < m + 1 → ∑ j ∈ range (m + 1 - p),
-        ((a j : ℕ) : ZMod 5) * ((a (j + p) : ℕ) : ZMod 5) = (r : ZMod 5) := by
-      intro p hp
-      have h := (ZMod.natCast_eq_natCast_iff _ _ _).mpr (hA2 p (by omega))
-      unfold corr at h
-      rw [hm] at h
-      simp only [ha, cast_sum, cast_mul] at h
-      exact h
-    have h5 : (5 : ZMod 5) = 0 := by decide
-    rw [← ZMod.natCast_eq_natCast_iff, hS]
-    rcases lt_or_ge k (m + 1) with c1 | c1
-    · -- k <= m: three block sums C(k), 9 C(k), C(k)
-      have p1 : ∀ x ∈ Finset.range (m + 1 - k), b x * b (x + k) = a x * a (x + k) := by
-        intro x hx
-        have hx' := Finset.mem_range.mp hx
-        rw [hbA x (by omega), hbA (x + k) (by omega)]
-      have p2 : ∀ x ∈ Finset.range (m + k), b (m + 1 - k + x) * b (m + 1 - k + x + k) = 0 := by
-        intro x hx
-        have hx' := Finset.mem_range.mp hx
-        rcases lt_or_ge (m + 1 - k + x) (m + 1) with h | h
-        · rw [hbZ1 (m + 1 - k + x + k) (by omega) (by omega), mul_zero]
-        · rw [hbZ1 (m + 1 - k + x) h (by omega), zero_mul]
-      have p3 : ∀ x ∈ Finset.range (m + 1 - k),
-          b (2 * m + 1 + x) * b (2 * m + 1 + x + k) = 3 * a x % 5 * (3 * a (x + k) % 5) := by
-        intro x hx
-        have hx' := Finset.mem_range.mp hx
-        rw [hbM (2 * m + 1 + x) (by omega) (by omega),
-          hbM (2 * m + 1 + x + k) (by omega) (by omega),
-          show 2 * m + 1 + x - (2 * m + 1) = x by omega,
-          show 2 * m + 1 + x + k - (2 * m + 1) = x + k by omega]
-      have p4 : ∀ x ∈ Finset.range (m + k),
-          b (3 * m + 2 - k + x) * b (3 * m + 2 - k + x + k) = 0 := by
-        intro x hx
-        have hx' := Finset.mem_range.mp hx
-        rcases lt_or_ge (3 * m + 2 - k + x) (3 * m + 2) with h | h
-        · rw [hbZ2 (3 * m + 2 - k + x + k) (by omega) (by omega), mul_zero]
-        · rw [hbZ2 (3 * m + 2 - k + x) h (by omega), zero_mul]
-      have p5 : ∀ x ∈ Finset.range (m + 1 - k),
-          b (4 * m + 2 + x) * b (4 * m + 2 + x + k) = a x * a (x + k) := by
-        intro x hx
-        have hx' := Finset.mem_range.mp hx
-        rw [hbA2 (4 * m + 2 + x) (by omega), hbA2 (4 * m + 2 + x + k) (by omega),
-          show 4 * m + 2 + x - (4 * m + 2) = x by omega,
-          show 4 * m + 2 + x + k - (4 * m + 2) = x + k by omega]
-      have r1 : Finset.range (5 * m + 3 - k) = Finset.range (4 * m + 2 + (m + 1 - k)) :=
-        congrArg Finset.range (by omega)
-      have r2 : Finset.range (4 * m + 2) = Finset.range (3 * m + 2 - k + (m + k)) :=
-        congrArg Finset.range (by omega)
-      have r3 : Finset.range (3 * m + 2 - k) = Finset.range (2 * m + 1 + (m + 1 - k)) :=
-        congrArg Finset.range (by omega)
-      have r4 : Finset.range (2 * m + 1) = Finset.range (m + 1 - k + (m + k)) :=
-        congrArg Finset.range (by omega)
-      have e : ∑ i ∈ range (5 * m + 3 - k), b i * b (i + k) =
-          ∑ j ∈ range (m + 1 - k), a j * a (j + k) +
-          ∑ j ∈ range (m + 1 - k), 3 * a j % 5 * (3 * a (j + k) % 5) +
-          ∑ j ∈ range (m + 1 - k), a j * a (j + k) := by
-        rw [r1, sum_range_add (fun i => b i * b (i + k)) (4 * m + 2) (m + 1 - k), r2,
-          sum_range_add (fun i => b i * b (i + k)) (3 * m + 2 - k) (m + k), r3,
-          sum_range_add (fun i => b i * b (i + k)) (2 * m + 1) (m + 1 - k), r4,
-          sum_range_add (fun i => b i * b (i + k)) (m + 1 - k) (m + k),
-          sum_congr rfl p1, sum_eq_zero p2, sum_congr rfl p3,
-          sum_eq_zero p4, sum_congr rfl p5]
-        simp only [add_zero]
-      rw [e, cast_add, cast_add]
-      have q1 : ((∑ j ∈ range (m + 1 - k), a j * a (j + k) : ℕ) : ZMod 5) =
-          ∑ j ∈ range (m + 1 - k), ((a j : ℕ) : ZMod 5) * ((a (j + k) : ℕ) : ZMod 5) := by
-        simp only [cast_sum, cast_mul]
-      have q3 : ((∑ j ∈ range (m + 1 - k), 3 * a j % 5 * (3 * a (j + k) % 5) : ℕ) :
-          ZMod 5) = 9 * ∑ j ∈ range (m + 1 - k),
-            ((a j : ℕ) : ZMod 5) * ((a (j + k) : ℕ) : ZMod 5) := by
-        rw [cast_sum, mul_sum]
-        refine sum_congr rfl fun j _ => ?_
-        rw [cast_mul, ZMod.natCast_mod, ZMod.natCast_mod]
-        push_cast
-        ring
-      rw [q1, q3, hT k c1]
-      linear_combination (2 * (r : ZMod 5)) * h5
-    rcases lt_or_ge k (2 * m + 1) with c2 | c2
-    · -- m < k < s: with p = s - k, two block sums 3 C(p) and 3 C(p)
-      obtain ⟨p, hp⟩ : ∃ p, k + p = 2 * m + 1 := ⟨2 * m + 1 - k, by omega⟩
-      have pa : ∀ x ∈ Finset.range p, b x * b (x + k) = 0 := by
-        intro x hx
-        have hx' := Finset.mem_range.mp hx
-        rw [hbZ1 (x + k) (by omega) (by omega), mul_zero]
-      have pb : ∀ x ∈ Finset.range (m + 1 - p),
-          b (p + x) * b (p + x + k) = a (x + p) * (3 * a x % 5) := by
-        intro x hx
-        have hx' := Finset.mem_range.mp hx
-        rw [hbA (p + x) (by omega), hbM (p + x + k) (by omega) (by omega),
-          show p + x + k - (2 * m + 1) = x by omega, add_comm p x]
-      have pc : ∀ x ∈ Finset.range m, b (m + 1 + x) * b (m + 1 + x + k) = 0 := by
-        intro x hx
-        have hx' := Finset.mem_range.mp hx
-        rw [hbZ1 (m + 1 + x) (by omega) (by omega), zero_mul]
-      have pd : ∀ x ∈ Finset.range p, b (2 * m + 1 + x) * b (2 * m + 1 + x + k) = 0 := by
-        intro x hx
-        have hx' := Finset.mem_range.mp hx
-        rw [hbZ2 (2 * m + 1 + x + k) (by omega) (by omega), mul_zero]
-      have pe : ∀ x ∈ Finset.range (m + 1 - p),
-          b (2 * m + 1 + p + x) * b (2 * m + 1 + p + x + k) = 3 * a (x + p) % 5 * a x := by
-        intro x hx
-        have hx' := Finset.mem_range.mp hx
-        rw [hbM (2 * m + 1 + p + x) (by omega) (by omega),
-          hbA2 (2 * m + 1 + p + x + k) (by omega),
-          show 2 * m + 1 + p + x - (2 * m + 1) = x + p by omega,
-          show 2 * m + 1 + p + x + k - (4 * m + 2) = x by omega]
-      have pf : ∀ x ∈ Finset.range p, b (3 * m + 2 + x) * b (3 * m + 2 + x + k) = 0 := by
-        intro x hx
-        have hx' := Finset.mem_range.mp hx
-        rw [hbZ2 (3 * m + 2 + x) (by omega) (by omega), zero_mul]
-      have r1 : Finset.range (5 * m + 3 - k) = Finset.range (3 * m + 2 + p) :=
-        congrArg Finset.range (by omega)
-      have r2 : Finset.range (3 * m + 2) = Finset.range (2 * m + 1 + p + (m + 1 - p)) :=
-        congrArg Finset.range (by omega)
-      have r4 : Finset.range (2 * m + 1) = Finset.range (m + 1 + m) :=
-        congrArg Finset.range (by omega)
-      have r5 : Finset.range (m + 1) = Finset.range (p + (m + 1 - p)) :=
-        congrArg Finset.range (by omega)
-      have e : ∑ i ∈ range (5 * m + 3 - k), b i * b (i + k) =
-          ∑ j ∈ range (m + 1 - p), a (j + p) * (3 * a j % 5) +
-          ∑ j ∈ range (m + 1 - p), 3 * a (j + p) % 5 * a j := by
-        rw [r1, sum_range_add (fun i => b i * b (i + k)) (3 * m + 2) p, r2,
-          sum_range_add (fun i => b i * b (i + k)) (2 * m + 1 + p) (m + 1 - p),
-          sum_range_add (fun i => b i * b (i + k)) (2 * m + 1) p, r4,
-          sum_range_add (fun i => b i * b (i + k)) (m + 1) m, r5,
-          sum_range_add (fun i => b i * b (i + k)) p (m + 1 - p),
-          sum_eq_zero pa, sum_congr rfl pb, sum_eq_zero pc,
-          sum_eq_zero pd, sum_congr rfl pe, sum_eq_zero pf]
-        simp only [add_zero, zero_add]
-      rw [e, cast_add]
-      have qb : ((∑ j ∈ range (m + 1 - p), a (j + p) * (3 * a j % 5) : ℕ) : ZMod 5) =
-          3 * ∑ j ∈ range (m + 1 - p),
-            ((a j : ℕ) : ZMod 5) * ((a (j + p) : ℕ) : ZMod 5) := by
-        rw [cast_sum, mul_sum]
-        refine sum_congr rfl fun j _ => ?_
-        rw [cast_mul, ZMod.natCast_mod]
-        push_cast
-        ring
-      have qe : ((∑ j ∈ range (m + 1 - p), 3 * a (j + p) % 5 * a j : ℕ) : ZMod 5) =
-          3 * ∑ j ∈ range (m + 1 - p),
-            ((a j : ℕ) : ZMod 5) * ((a (j + p) : ℕ) : ZMod 5) := by
-        rw [cast_sum, mul_sum]
-        refine sum_congr rfl fun j _ => ?_
-        rw [cast_mul, ZMod.natCast_mod]
-        push_cast
-        ring
-      rw [qb, qe, hT p (by omega)]
-      linear_combination (r : ZMod 5) * h5
-    rcases lt_or_ge k (3 * m + 2) with c3 | c3
-    · -- s <= k < s + n: with p = k - s, two block sums 3 C(p) and 3 C(p)
-      obtain ⟨p, hp⟩ : ∃ p, k = 2 * m + 1 + p := ⟨k - (2 * m + 1), by omega⟩
-      have pa : ∀ x ∈ Finset.range (m + 1 - p),
-          b x * b (x + k) = a x * (3 * a (x + p) % 5) := by
-        intro x hx
-        have hx' := Finset.mem_range.mp hx
-        rw [hbA x (by omega), hbM (x + k) (by omega) (by omega),
-          show x + k - (2 * m + 1) = x + p by omega]
-      have pb : ∀ x ∈ Finset.range (m + p), b (m + 1 - p + x) * b (m + 1 - p + x + k) = 0 := by
-        intro x hx
-        have hx' := Finset.mem_range.mp hx
-        rcases lt_or_ge (m + 1 - p + x) (m + 1) with h | h
-        · rw [hbZ2 (m + 1 - p + x + k) (by omega) (by omega), mul_zero]
-        · rw [hbZ1 (m + 1 - p + x) h (by omega), zero_mul]
-      have pc : ∀ x ∈ Finset.range (m + 1 - p),
-          b (2 * m + 1 + x) * b (2 * m + 1 + x + k) = 3 * a x % 5 * a (x + p) := by
-        intro x hx
-        have hx' := Finset.mem_range.mp hx
-        rw [hbM (2 * m + 1 + x) (by omega) (by omega), hbA2 (2 * m + 1 + x + k) (by omega),
-          show 2 * m + 1 + x - (2 * m + 1) = x by omega,
-          show 2 * m + 1 + x + k - (4 * m + 2) = x + p by omega]
-      have r1 : Finset.range (5 * m + 3 - k) = Finset.range (2 * m + 1 + (m + 1 - p)) :=
-        congrArg Finset.range (by omega)
-      have r2 : Finset.range (2 * m + 1) = Finset.range (m + 1 - p + (m + p)) :=
-        congrArg Finset.range (by omega)
-      have e : ∑ i ∈ range (5 * m + 3 - k), b i * b (i + k) =
-          ∑ j ∈ range (m + 1 - p), a j * (3 * a (j + p) % 5) +
-          ∑ j ∈ range (m + 1 - p), 3 * a j % 5 * a (j + p) := by
-        rw [r1, sum_range_add (fun i => b i * b (i + k)) (2 * m + 1) (m + 1 - p), r2,
-          sum_range_add (fun i => b i * b (i + k)) (m + 1 - p) (m + p),
-          sum_congr rfl pa, sum_eq_zero pb, sum_congr rfl pc]
-        simp only [add_zero]
-      rw [e, cast_add]
-      have qa : ((∑ j ∈ range (m + 1 - p), a j * (3 * a (j + p) % 5) : ℕ) : ZMod 5) =
-          3 * ∑ j ∈ range (m + 1 - p),
-            ((a j : ℕ) : ZMod 5) * ((a (j + p) : ℕ) : ZMod 5) := by
-        rw [cast_sum, mul_sum]
-        refine sum_congr rfl fun j _ => ?_
-        rw [cast_mul, ZMod.natCast_mod]
-        push_cast
-        ring
-      have qc : ((∑ j ∈ range (m + 1 - p), 3 * a j % 5 * a (j + p) : ℕ) : ZMod 5) =
-          3 * ∑ j ∈ range (m + 1 - p),
-            ((a j : ℕ) : ZMod 5) * ((a (j + p) : ℕ) : ZMod 5) := by
-        rw [cast_sum, mul_sum]
-        refine sum_congr rfl fun j _ => ?_
-        rw [cast_mul, ZMod.natCast_mod]
-        push_cast
-        ring
-      rw [qa, qc, hT p (by omega)]
-      linear_combination (r : ZMod 5) * h5
-    rcases lt_or_ge k (4 * m + 2) with c4 | c4
-    · -- s + n <= k < 2s: with p = 2s - k, one block sum C(p)
-      obtain ⟨p, hp⟩ : ∃ p, k + p = 4 * m + 2 := ⟨4 * m + 2 - k, by omega⟩
-      have pa : ∀ x ∈ Finset.range p, b x * b (x + k) = 0 := by
-        intro x hx
-        have hx' := Finset.mem_range.mp hx
-        rw [hbZ2 (x + k) (by omega) (by omega), mul_zero]
-      have pb : ∀ x ∈ Finset.range (m + 1 - p), b (p + x) * b (p + x + k) = a (x + p) * a x := by
-        intro x hx
-        have hx' := Finset.mem_range.mp hx
-        rw [hbA (p + x) (by omega), hbA2 (p + x + k) (by omega),
-          show p + x + k - (4 * m + 2) = x by omega, add_comm p x]
-      have pc : ∀ x ∈ Finset.range p, b (m + 1 + x) * b (m + 1 + x + k) = 0 := by
-        intro x hx
-        have hx' := Finset.mem_range.mp hx
-        rw [hbZ1 (m + 1 + x) (by omega) (by omega), zero_mul]
-      have r1 : Finset.range (5 * m + 3 - k) = Finset.range (m + 1 + p) :=
-        congrArg Finset.range (by omega)
-      have r2 : Finset.range (m + 1) = Finset.range (p + (m + 1 - p)) :=
-        congrArg Finset.range (by omega)
-      have e : ∑ i ∈ range (5 * m + 3 - k), b i * b (i + k) =
-          ∑ j ∈ range (m + 1 - p), a (j + p) * a j := by
-        rw [r1, sum_range_add (fun i => b i * b (i + k)) (m + 1) p, r2,
-          sum_range_add (fun i => b i * b (i + k)) p (m + 1 - p),
-          sum_eq_zero pa, sum_congr rfl pb, sum_eq_zero pc]
-        simp only [add_zero, zero_add]
-      have q : ((∑ j ∈ range (m + 1 - p), a (j + p) * a j : ℕ) : ZMod 5) =
-          ∑ j ∈ range (m + 1 - p), ((a j : ℕ) : ZMod 5) * ((a (j + p) : ℕ) : ZMod 5) := by
-        rw [cast_sum]
-        refine sum_congr rfl fun j _ => ?_
-        rw [cast_mul]
-        ring
-      rw [e, q, hT p (by omega)]
-    -- 2s <= k: with p = k - 2s, one block sum C(p)
-    obtain ⟨p, hp⟩ : ∃ p, k = 4 * m + 2 + p := ⟨k - (4 * m + 2), by omega⟩
-    have pa : ∀ x ∈ Finset.range (m + 1 - p), b x * b (x + k) = a x * a (x + p) := by
-      intro x hx
-      have hx' := Finset.mem_range.mp hx
-      rw [hbA x (by omega), hbA2 (x + k) (by omega), show x + k - (4 * m + 2) = x + p by omega]
-    have r1 : Finset.range (5 * m + 3 - k) = Finset.range (m + 1 - p) :=
-      congrArg Finset.range (by omega)
-    have q : ((∑ j ∈ range (m + 1 - p), a j * a (j + p) : ℕ) : ZMod 5) =
-        ∑ j ∈ range (m + 1 - p), ((a j : ℕ) : ZMod 5) * ((a (j + p) : ℕ) : ZMod 5) := by
-      simp only [cast_sum, cast_mul]
-    rw [r1, sum_congr rfl pa, q, hT p (by omega)]
+      push_cast
+      refine Finset.sum_congr rfl fun i _ => ?_
+      rw [hN i, ← Nat.cast_add, hN]
+    rw [hc]
+    exact (ZMod.natCast_eq_natCast_iff _ _ _).mpr (hA2 j (by omega))
+  have hDfin : ∀ x : ℤ, D x = if -n < x ∧ x < n then (r : ZMod 5) else 0 := by
+    intro x
+    rcases le_total 0 x with hx | hx
+    · rcases lt_or_ge x n with h | h
+      · exact hpos x hx h
+      · rw [hz0 x (Or.inl h), if_neg (show ¬(-n < x ∧ x < n) by omega)]
+    · rcases lt_or_ge (-n) x with h | h
+      · have e := hsym (-x) (by omega) (by omega)
+        rw [neg_neg] at e
+        rw [e, hpos (-x) (by omega) (by omega)]
+        split_ifs <;> first | rfl | omega
+      · rw [hz0 x (Or.inr h), if_neg (show ¬(-n < x ∧ x < n) by omega)]
+  have hMain : ∑ z ∈ Ico (-10 * n) (10 * n), b z * b (z + K)
+      = 11 * D K + 6 * D (K - s) + 6 * D (K + s) + D (K - 2 * s) + D (K + 2 * s) := by
+    have e9 : ∀ z : ℤ, b z * b (z + K) = a z * a (z + K) + 3 * (a z * a (z + (K - s)))
+        + a z * a (z + (K - 2 * s)) + 3 * (a (z - s) * a (z + K))
+        + 9 * (a (z - s) * a (z + (K - s))) + 3 * (a (z - s) * a (z + (K - 2 * s)))
+        + a (z - 2 * s) * a (z + K) + 3 * (a (z - 2 * s) * a (z + (K - s)))
+        + a (z - 2 * s) * a (z + (K - 2 * s)) := by
+      intro z
+      simp only [hb, add_sub_assoc]
+      ring
+    rw [Finset.sum_congr rfl fun z _ => e9 z]
+    simp only [Finset.sum_add_distrib, ← Finset.mul_sum]
+    rw [hT0 K K rfl, hT0 (K - s) (K - s) rfl, hT0 (K - 2 * s) (K - 2 * s) rfl,
+      hT s K (K + s) (by omega) (by omega) rfl, hT s (K - s) K (by omega) (by omega) (by ring),
+      hT s (K - 2 * s) (K - s) (by omega) (by omega) (by ring),
+      hT (2 * s) K (K + 2 * s) (by omega) (by omega) (by ring),
+      hT (2 * s) (K - s) (K + s) (by omega) (by omega) (by ring),
+      hT (2 * s) (K - 2 * s) K (by omega) (by omega) (by ring)]
+    ring
+  have hsupp : ∀ z : ℤ, (z < 0 ∨ ((5 * A.length - 2 - k : ℕ) : ℤ) ≤ z) →
+      (fun z => b z * b (z + K)) z = 0 := by
+    intro z hz
+    rcases hz with h | h
+    · simp [hb0 z (Or.inl h)]
+    · simp [hb0 (z + K) (Or.inr (by omega))]
+  have h5 : (5 : ZMod 5) = 0 := by decide
+  simp only [Nat.cast_sum, Nat.cast_mul, hG, Nat.cast_add, ← hK]
+  have hh := hbr (fun z => b z * b (z + K)) (5 * A.length - 2 - k) hsupp (by omega)
+  beta_reduce at hh
+  rw [hh, hMain]
+  simp only [hDfin]
+  split_ifs <;> first | omega | ring1 | linear_combination (2 * (r : ZMod 5)) * h5 | linear_combination (r : ZMod 5) * h5
