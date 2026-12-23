@@ -161,8 +161,8 @@ lemma cbS (r : ℕ) : cb (r + 1) = 2 * (2 * (r : ℚ) + 1) / ((r : ℚ) + 1) * c
   rw [div_mul_eq_mul_div, eq_div_iff d]
   linear_combination e'
 
-/-- `F M = 2 C(2M,M+1) - C(2M,M) - C(2M,M+2)` in terms of `cb M`. -/
-def F (M : ℕ) : ℚ := cb M * (2 * M / (M + 1) - 1 - M * (M - 1) / ((M + 1) * (M + 2)))
+/-- `F M = 2 C(2M,M+1) - C(2M,M) - C(2M,M+2)` in terms of `cb M`, simplified. -/
+def F (M : ℕ) : ℚ := 2 * ((M : ℚ) - 1) * cb M / (((M : ℚ) + 1) * ((M : ℚ) + 2))
 
 lemma fullQ (M : ℕ) :
     2 * ((2 * M).choose (M + 1) : ℚ) - (2 * M).choose (M + 0) - (2 * M).choose (M + 2) = F M := by
@@ -178,7 +178,7 @@ lemma fullQ (M : ℕ) :
   rw [show M + 1 + 1 = M + 2 by ring] at h2
   have e2 : ((2 * M).choose (M + 2) : ℚ) = ((M : ℚ) - 1) / ((M : ℚ) + 2) * (2 * M).choose (M + 1) := by
     rw [div_mul_eq_mul_div, eq_div_iff d2]; linear_combination h2
-  rw [e2, e1]; field_simp
+  rw [e2, e1]; field_simp; ring
 
 lemma a_odd (u : ℕ) : (a (2 * u + 1) : ℚ)
     = (F (2 * u + 2) + (cb (u + 1) / ((u : ℚ) + 2)) ^ 2) / 2 := by
@@ -192,7 +192,6 @@ lemma a_odd (u : ℕ) : (a (2 * u + 1) : ℚ)
   push_cast at hq
   rw [show ((u : ℤ) + 1) = ((u + 1 : ℕ) : ℤ) by push_cast; ring, bz_nat, bz_nat] at hq
   push_cast at hq
-  rw [show 2 * (2 * u + 2) = 2 * (2 * u + 2) by rfl] at hq
   have hf := fullQ (2 * u + 2)
   push_cast at hf
   have hc := chS (2 * u + 2) u
@@ -203,10 +202,7 @@ lemma a_odd (u : ℕ) : (a (2 * u + 1) : ℚ)
   have e3 : ((2 * u + 2).choose u : ℚ) = ((u : ℚ) + 1) / ((u : ℚ) + 2) * cb (u + 1) := by
     rw [hcb]; field_simp; linear_combination -hc
   rw [e3, ← hcb] at hq
-  have hF : F (2 * u + 2) = 2 * ((2 * (2 * u + 2)).choose (2 * u + 2 + 1) : ℚ)
-      - ((2 * (2 * u + 2)).choose (2 * u + 2) : ℚ) - ((2 * (2 * u + 2)).choose (2 * u + 2 + 2) : ℚ) := by
-    rw [← fullQ]
-  rw [hF]
+  rw [← fullQ]
   field_simp
   field_simp at hq
   linear_combination hq
@@ -223,67 +219,40 @@ lemma a_even (u : ℕ) : (a (2 * u + 2) : ℚ) = F (2 * u + 3) / 2 := by
   push_cast
   linear_combination hq / 2
 
+lemma ev (n : ℕ) (h : n % 2 = 0) (h2 : 2 ≤ n) :
+    (a n : ℚ) = (n : ℚ) * cb (n + 1) / (((n : ℚ) + 2) * ((n : ℚ) + 3)) := by
+  obtain ⟨u, rfl⟩ : ∃ u, n = 2 * u + 2 := ⟨n / 2 - 1, by omega⟩
+  rw [a_even, show 2 * u + 2 + 1 = 2 * u + 3 by ring]
+  unfold F; push_cast; field_simp; ring
+
+lemma od (n m : ℕ) (h : n + 1 = 2 * m) :
+    (a n : ℚ) = (n : ℚ) * cb (n + 1) / (((n : ℚ) + 2) * ((n : ℚ) + 3)) + (cb m / ((m : ℚ) + 1)) ^ 2 / 2 := by
+  obtain ⟨u, rfl, rfl⟩ : ∃ u, n = 2 * u + 1 ∧ m = u + 1 := ⟨m - 1, by omega, by omega⟩
+  rw [a_odd, show 2 * u + 1 + 1 = 2 * u + 2 by ring]
+  unfold F; push_cast; field_simp; ring
+
 end OMA.S_oeis_a027302
+open OMA.S_oeis_a027302 Finset
 
-namespace OMA.S_oeis_a027302
-open Finset
-
-theorem solution_main :
-    ∀ n : ℕ, 5 ≤ n →
-      -((n : ℤ) + 2) * (13 * n - 2) * (3 + n) ^ 2 * a n
-        + 10 * (8 * (n : ℤ) ^ 2 + 3 * n - 8) * (n + 2) ^ 2 * a (n - 1)
-        + 8 * (12 * (n : ℤ) ^ 4 + 47 * n ^ 3 + 52 * n ^ 2 + 67 * n + 20) * a (n - 2)
-        - 160 * (8 * (n : ℤ) ^ 2 + 3 * n - 8) * (n - 1) ^ 2 * a (n - 3)
-        + 128 * (7 * (n : ℤ) + 4) * (2 * n - 5) * (-2 + n) ^ 2 * a (n - 4) = 0 := by
+theorem OMA.solution : type_of% @OMA.S_oeis_a027302.main := by
   intro n hn
-  rcases Nat.even_or_odd' n with ⟨s, hs | hs⟩
-  · obtain ⟨t, rfl⟩ : ∃ t, s = t + 3 := ⟨s - 3, by omega⟩
-    subst hs
-    rw [show 2 * (t + 3) - 1 = 2 * (t + 2) + 1 by omega, show 2 * (t + 3) - 2 = 2 * (t + 1) + 2 by omega,
-      show 2 * (t + 3) - 3 = 2 * (t + 1) + 1 by omega, show 2 * (t + 3) - 4 = 2 * t + 2 by omega]
-    rw [← Int.cast_inj (α := ℚ)]
+  rw [← Int.cast_inj (α := ℚ)]
+  obtain ⟨t, rfl | rfl⟩ : ∃ t, n = 2 * t + 5 ∨ n = 2 * t + 6 := ⟨(n - 5) / 2, by omega⟩
+  · rw [show 2 * t + 5 - 1 = 2 * t + 4 by omega, show 2 * t + 5 - 2 = 2 * t + 3 by omega,
+      show 2 * t + 5 - 3 = 2 * t + 2 by omega, show 2 * t + 5 - 4 = 2 * t + 1 by omega]
     push_cast
-    rw [show 2 * (t + 3) = 2 * (t + 2) + 2 by ring, a_even (t + 2), a_odd (t + 2), a_even (t + 1),
-      a_odd (t + 1), a_even t]
-    unfold F
-    push_cast
-    have h1 : cb (2 * (t + 1) + 2) = 2 * (2 * ((2 * t + 3 : ℕ) : ℚ) + 1) / (((2 * t + 3 : ℕ) : ℚ) + 1) * cb (2 * t + 3) := by
-      rw [show 2 * (t + 1) + 2 = (2 * t + 3) + 1 by ring]; exact cbS _
-    have h2 : cb (2 * (t + 1) + 3) = 2 * (2 * ((2 * (t + 1) + 2 : ℕ) : ℚ) + 1) / (((2 * (t + 1) + 2 : ℕ) : ℚ) + 1) * cb (2 * (t + 1) + 2) := by
-      rw [show 2 * (t + 1) + 3 = (2 * (t + 1) + 2) + 1 by ring]; exact cbS _
-    have h3 : cb (2 * (t + 2) + 2) = 2 * (2 * ((2 * (t + 1) + 3 : ℕ) : ℚ) + 1) / (((2 * (t + 1) + 3 : ℕ) : ℚ) + 1) * cb (2 * (t + 1) + 3) := by
-      rw [show 2 * (t + 2) + 2 = (2 * (t + 1) + 3) + 1 by ring]; exact cbS _
-    have h4 : cb (2 * (t + 2) + 3) = 2 * (2 * ((2 * (t + 2) + 2 : ℕ) : ℚ) + 1) / (((2 * (t + 2) + 2 : ℕ) : ℚ) + 1) * cb (2 * (t + 2) + 2) := by
-      rw [show 2 * (t + 2) + 3 = (2 * (t + 2) + 2) + 1 by ring]; exact cbS _
-    have h5 := cbS (t + 2)
-    rw [h4, h3, h2, h1, h5, show t + 1 + 1 = t + 2 by ring]
-    push_cast
+    rw [od (2 * t + 5) (t + 3) (by omega), ev (2 * t + 4) (by omega) (by omega),
+      od (2 * t + 3) (t + 2) (by omega), ev (2 * t + 2) (by omega) (by omega),
+      od (2 * t + 1) (t + 1) (by omega)]
+    push_cast [cbS]
     field_simp
     ring
-  · obtain ⟨t, rfl⟩ : ∃ t, s = t + 2 := ⟨s - 2, by omega⟩
-    subst hs
-    rw [show 2 * (t + 2) + 1 - 1 = 2 * (t + 1) + 2 by omega, show 2 * (t + 2) + 1 - 2 = 2 * (t + 1) + 1 by omega,
-      show 2 * (t + 2) + 1 - 3 = 2 * t + 2 by omega, show 2 * (t + 2) + 1 - 4 = 2 * t + 1 by omega]
-    rw [← Int.cast_inj (α := ℚ)]
+  · rw [show 2 * t + 6 - 1 = 2 * t + 5 by omega, show 2 * t + 6 - 2 = 2 * t + 4 by omega,
+      show 2 * t + 6 - 3 = 2 * t + 3 by omega, show 2 * t + 6 - 4 = 2 * t + 2 by omega]
     push_cast
-    rw [a_odd (t + 2), a_even (t + 1), a_odd (t + 1), a_even t, a_odd t]
-    unfold F
-    push_cast
-    have h0 : cb (2 * t + 3) = 2 * (2 * ((2 * t + 2 : ℕ) : ℚ) + 1) / (((2 * t + 2 : ℕ) : ℚ) + 1) * cb (2 * t + 2) := by
-      rw [show 2 * t + 3 = (2 * t + 2) + 1 by ring]; exact cbS _
-    have h1 : cb (2 * (t + 1) + 2) = 2 * (2 * ((2 * t + 3 : ℕ) : ℚ) + 1) / (((2 * t + 3 : ℕ) : ℚ) + 1) * cb (2 * t + 3) := by
-      rw [show 2 * (t + 1) + 2 = (2 * t + 3) + 1 by ring]; exact cbS _
-    have h2 : cb (2 * (t + 1) + 3) = 2 * (2 * ((2 * (t + 1) + 2 : ℕ) : ℚ) + 1) / (((2 * (t + 1) + 2 : ℕ) : ℚ) + 1) * cb (2 * (t + 1) + 2) := by
-      rw [show 2 * (t + 1) + 3 = (2 * (t + 1) + 2) + 1 by ring]; exact cbS _
-    have h3 : cb (2 * (t + 2) + 2) = 2 * (2 * ((2 * (t + 1) + 3 : ℕ) : ℚ) + 1) / (((2 * (t + 1) + 3 : ℕ) : ℚ) + 1) * cb (2 * (t + 1) + 3) := by
-      rw [show 2 * (t + 2) + 2 = (2 * (t + 1) + 3) + 1 by ring]; exact cbS _
-    have h5 := cbS (t + 2)
-    have h6 := cbS (t + 1)
-    rw [h3, h2, h1, h0, h5, show t + 2 = t + 1 + 1 by ring, h6]
-    push_cast
+    rw [ev (2 * t + 6) (by omega) (by omega), od (2 * t + 5) (t + 3) (by omega),
+      ev (2 * t + 4) (by omega) (by omega), od (2 * t + 3) (t + 2) (by omega),
+      ev (2 * t + 2) (by omega) (by omega)]
+    push_cast [cbS]
     field_simp
     ring
-
-end OMA.S_oeis_a027302
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a027302.main := OMA.S_oeis_a027302.solution_main
