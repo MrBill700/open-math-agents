@@ -4,12 +4,14 @@ open OMA.S_oeis_a266975
 
 namespace RowProof
 
+lemma upd : ∀ l c r : Bool, update l c r = ((!l && (c || r)) || (l && c && !r)) := by decide
+
 def advance (s : Bool × List Bool) : Bool × List Bool :=
   (update s.1 s.1 s.1, sweep s.1 s.1 (s.2 ++ [s.1, s.1]))
 
 lemma row_next (n : ℕ) : row (n + 1) = advance (row n) := rfl
 
-def blocks (w : List Bool) : ℕ → List Bool → List Bool
+def blocks (w : List Bool) : ℕ -> List Bool -> List Bool
   | 0, t => t
   | k + 1, t => w ++ blocks w k t
 
@@ -48,28 +50,16 @@ lemma sweepBlock2 (k : ℕ) (t : List Bool) :
   sweep_blocks _ _ _ _ (fun _ => rfl) k t
 
 lemma rotateBlock0 (k : ℕ) (t : List Bool) :
-    blocks [false, false] k (false :: t) =
-      false :: blocks [false, false] k t :=
+    blocks [false, false] k (false :: t) = false :: blocks [false, false] k t :=
   blocks_rotate _ [false] k t
 
 lemma rotateBlock1 (k : ℕ) (t : List Bool) :
-    blocks [false, true] k (false :: t) =
-      false :: blocks [true, false] k t :=
+    blocks [false, true] k (false :: t) = false :: blocks [true, false] k t :=
   blocks_rotate _ [true] k t
 
 lemma rotateBlock2 (k : ℕ) (t : List Bool) :
-    blocks [true, false] k (true :: t) =
-      true :: blocks [false, true] k t :=
+    blocks [true, false] k (true :: t) = true :: blocks [false, true] k t :=
   blocks_rotate _ [false] k t
-
-lemma update000 : update false false false = false := by decide
-lemma update001 : update false false true = true := by decide
-lemma update010 : update false true false = true := by decide
-lemma update011 : update false true true = true := by decide
-lemma update100 : update true false false = false := by decide
-lemma update101 : update true false true = false := by decide
-lemma update110 : update true true false = true := by decide
-lemma update111 : update true true true = false := by decide
 
 def phase0 (k : ℕ) : Bool × List Bool :=
   (false, true :: true :: false :: true :: false :: (blocks [true, false] k (false :: false :: (blocks [false, false] k ([])))))
@@ -77,26 +67,16 @@ def phase0 (k : ℕ) : Bool × List Bool :=
 def phase1 (k : ℕ) : Bool × List Bool :=
   (false, true :: true :: true :: false :: true :: (blocks [false, true] k (false :: false :: (blocks [false, false] k (false :: false :: [])))))
 
-lemma advance0 (k : ℕ) : advance (phase0 k) = phase1 k := by
-  simp only [advance, phase0, phase1, List.cons_append, List.nil_append, blocks_append, sweep, sweepBlock0, sweepBlock1, sweepBlock2, update000, update001, update010, update011, update100, update101, update110, update111]
-  all_goals simp only [blocks, List.cons_append, List.nil_append, rotateBlock0, rotateBlock1, rotateBlock2]
+lemma step (k : ℕ) : advance (phase0 k) = phase1 k ∧ advance (phase1 k) = phase0 (k + 1) := by
+  constructor <;> simp [advance, phase0, phase1, upd, sweep, blocks_append, sweepBlock0, sweepBlock1, sweepBlock2] <;> simp [blocks, rotateBlock0, rotateBlock1, rotateBlock2]
 
-lemma advance1 (k : ℕ) : advance (phase1 k) = phase0 (k + 1) := by
-  simp only [advance, phase1, phase0, List.cons_append, List.nil_append, blocks_append, sweep, sweepBlock0, sweepBlock1, sweepBlock2, update000, update001, update010, update011, update100, update101, update110, update111]
-  all_goals simp only [blocks, List.cons_append, List.nil_append, rotateBlock0, rotateBlock1, rotateBlock2]
-
-lemma row_phases (k : ℕ) :
-    row (2 * k + 3) = phase0 k ∧
-    row (2 * k + 4) = phase1 k := by
+lemma row_phases (k : ℕ) : row (2 * k + 3) = phase0 k ∧ row (2 * k + 4) = phase1 k := by
   induction k with
   | zero => decide
   | succ k ih =>
-    obtain ⟨_, old⟩ := ih
-    have step0 : row (2 * (k + 1) + 3) = phase0 (k + 1) := by
-      rw [show (2 * (k + 1) + 3) = (2 * k + 4) + 1 by omega, row_next (2 * k + 4), old, advance1]
-    have step1 : row (2 * (k + 1) + 4) = phase1 (k + 1) := by
-      rw [show (2 * (k + 1) + 4) = (2 * (k + 1) + 3) + 1 by omega, row_next (2 * (k + 1) + 3), step0, advance0]
-    exact ⟨step0, step1⟩
+    have h0 : row (2 * (k + 1) + 3) = phase0 (k + 1) := by
+      rw [show 2 * (k + 1) + 3 = (2 * k + 4) + 1 by omega, row_next, ih.2, (step k).2]
+    exact ⟨h0, by rw [show 2 * (k + 1) + 4 = (2 * (k + 1) + 3) + 1 by omega, row_next, h0, (step (k + 1)).1]⟩
 
 def readBits (acc : ℚ) (w : List Bool) : ℚ :=
   w.foldl (fun z d => 10 * z + d.toNat) acc
@@ -116,170 +96,54 @@ lemma readDigits (w : List Bool) :
     simp [readBits, List.foldl_append]
     <;> ring
 
-lemma readBlock0 (acc : ℚ) (k : ℕ) (t : List Bool) :
-    readBits acc (blocks [false, false] k t) =
-      readBits (acc * ((10 : ℚ) ^ k) ^ 2 + 0 * (((10 : ℚ) ^ k) ^ 2 - 1)) t := by
+lemma readBlock (p q : Bool) (k : ℕ) (acc : ℚ) (t : List Bool) :
+    readBits acc (blocks [p, q] k t) =
+      readBits (acc * ((10 : ℚ) ^ k) ^ 2 + ((10 * p.toNat + q.toNat : ℚ) / 99) * (((10 : ℚ) ^ k) ^ 2 - 1)) t := by
   induction k generalizing acc with
   | zero => simp [blocks]
   | succ k ih =>
     simp only [blocks, List.cons_append, List.nil_append, readCons, ih, pow_succ]
-    congr 1 <;> norm_num [Bool.toNat] <;> ring
-
-lemma readBlock1 (acc : ℚ) (k : ℕ) (t : List Bool) :
-    readBits acc (blocks [false, true] k t) =
-      readBits (acc * ((10 : ℚ) ^ k) ^ 2 + (1 / 99 : ℚ) * (((10 : ℚ) ^ k) ^ 2 - 1)) t := by
-  induction k generalizing acc with
-  | zero => simp [blocks]
-  | succ k ih =>
-    simp only [blocks, List.cons_append, List.nil_append, readCons, ih, pow_succ]
-    congr 1 <;> norm_num [Bool.toNat] <;> ring
-
-lemma readBlock2 (acc : ℚ) (k : ℕ) (t : List Bool) :
-    readBits acc (blocks [true, false] k t) =
-      readBits (acc * ((10 : ℚ) ^ k) ^ 2 + (10 / 99 : ℚ) * (((10 : ℚ) ^ k) ^ 2 - 1)) t := by
-  induction k generalizing acc with
-  | zero => simp [blocks]
-  | succ k ih =>
-    simp only [blocks, List.cons_append, List.nil_append, readCons, ih, pow_succ]
-    congr 1 <;> norm_num [Bool.toNat] <;> ring
+    congr 1
+    ring
 
 lemma rowValue0 (k : ℕ) : (a (2 * k + 3) : ℚ) = (-1000 / 99 : ℚ) * ((10 : ℚ) ^ k) ^ 2 + (109000000 / 99 : ℚ) * ((10 : ℚ) ^ k) ^ 4 := by
   rw [a, (row_phases k).1, readDigits]
-  simp only [phase0, readBlock0, readBlock1, readBlock2, readCons, readNil]
+  simp only [phase0, readBlock, readCons, readNil]
   norm_num [Bool.toNat] <;> ring
 
 lemma rowValue1 (k : ℕ) : (a (2 * k + 4) : ℚ) = (-10000 / 99 : ℚ) * ((10 : ℚ) ^ k) ^ 2 + (10990000000 / 99 : ℚ) * ((10 : ℚ) ^ k) ^ 4 := by
   rw [a, (row_phases k).2, readDigits]
-  simp only [phase1, readBlock0, readBlock1, readBlock2, readCons, readNil]
+  simp only [phase1, readBlock, readCons, readNil]
   norm_num [Bool.toNat] <;> ring
+
+lemma hz (j : ℕ) : (2 : ℚ) ^ (((j + 1 : ℕ) : ℤ) - 2) * 5 ^ j = 10 ^ j / 2 := by
+  rw [show ((j + 1 : ℕ) : ℤ) - 2 = (j : ℤ) - 1 by omega, zpow_sub₀ (by norm_num : (2 : ℚ) ≠ 0), zpow_natCast, zpow_one, show (10 : ℚ) = 2 * 5 by norm_num, mul_pow]
+  ring
+
+lemma L (j : ℕ) : 198 * (a (j + 1) : ℚ) = 10 ^ j * (9 * (-10) ^ (j + 1) + 2189 * 10 ^ (j + 1) - 20) := by
+  by_cases small : j < 2
+  · interval_cases j <;> norm_num [show a 1 = 110 by rfl, show a 2 = 11100 by rfl]
+  obtain ⟨k, hk⟩ : ∃ k, j = 2 * k + 2 ∨ j = 2 * k + 3 := ⟨(j - 2) / 2, by omega⟩
+  rcases hk with rfl | rfl
+  · rw [show 2 * k + 2 + 1 = 2 * k + 3 by ring, rowValue0, Odd.neg_pow (show Odd (2 * k + 3) from ⟨k + 1, by ring⟩)]
+    ring
+  · rw [show 2 * k + 3 + 1 = 2 * k + 4 by ring, rowValue1, Even.neg_pow (show Even (2 * k + 4) from ⟨k + 2, by ring⟩)]
+    ring
 
 lemma claim0 : ∀ n : ℕ, 0 < n → (a n : ℚ) = (2 : ℚ) ^ ((n : ℤ) - 2) * (5 : ℚ) ^ (n - 1) * (9 * (-10 : ℚ) ^ n + 2189 * (10 : ℚ) ^ n - 20) / 99 := by
   intro n hn
-  by_cases small : n < 3
-  · interval_cases n <;> norm_num [show a 0 = 1 by rfl, show a 1 = 110 by rfl, show a 2 = 11100 by rfl] at *
-  obtain ⟨k, hk⟩ : ∃ k : ℕ, n = k * 2 + 3 ∨ n = k * 2 + 4 := ⟨(n - 3) / 2, by omega⟩
-  rcases hk with rfl | rfl
-  · have val0 : (a (k * 2 + 3) : ℚ) = (-1000 / 99 : ℚ) * ((10 : ℚ) ^ k) ^ 2 + (109000000 / 99 : ℚ) * ((10 : ℚ) ^ k) ^ 4 := by
-      rw [show k * 2 + 3 = (2 * k + 3) by omega]
-      exact rowValue0 k
-    have powers0 (j : ℕ) : (2 : ℚ) ^ (j * 2 + 1) = 2 * ((2 : ℚ) ^ j) ^ 2 := by
-      induction j with
-      | zero => norm_num
-      | succ j ih =>
-        rw [show (j + 1) * 2 + 1 = (j * 2 + 1) + 2 by omega, pow_add, ih]
-        simp only [pow_succ] <;> norm_num <;> ring
-    have exp0 : (2 : ℚ) ^ ((((k * 2 + 3) : ℕ) : ℤ) - 2) = 2 * ((2 : ℚ) ^ k) ^ 2 := by
-      rw [show ((((k * 2 + 3) : ℕ) : ℤ) - 2) = ((↑(k * 2 + 1) : ℤ)) by omega]
-      exact powers0 k
-    have powers1 (j : ℕ) : (5 : ℚ) ^ (j * 2 + 2) = 25 * ((5 : ℚ) ^ j) ^ 2 := by
-      induction j with
-      | zero => norm_num
-      | succ j ih =>
-        rw [show (j + 1) * 2 + 2 = (j * 2 + 2) + 2 by omega, pow_add, ih]
-        simp only [pow_succ] <;> norm_num <;> ring
-    have exp1 : (5 : ℚ) ^ (((k * 2 + 3) : ℕ) - 1) = 25 * ((5 : ℚ) ^ k) ^ 2 := by
-      rw [show (((k * 2 + 3) : ℕ) - 1) = (k * 2 + 2) by omega]
-      exact powers1 k
-    have powers2 (j : ℕ) : (-10 : ℚ) ^ (j * 2 + 3) = (-1000) * ((2 : ℚ) ^ j) ^ 2 * ((5 : ℚ) ^ j) ^ 2 := by
-      induction j with
-      | zero => norm_num
-      | succ j ih =>
-        rw [show (j + 1) * 2 + 3 = (j * 2 + 3) + 2 by omega, pow_add, ih]
-        simp only [pow_succ] <;> norm_num <;> ring
-    have exp2 : (-10 : ℚ) ^ ((k * 2 + 3) : ℕ) = (-1000) * ((2 : ℚ) ^ k) ^ 2 * ((5 : ℚ) ^ k) ^ 2 := by
-      rw [show ((k * 2 + 3) : ℕ) = (k * 2 + 3) by omega]
-      exact powers2 k
-    have powers3 (j : ℕ) : (10 : ℚ) ^ (j * 2 + 3) = 1000 * ((2 : ℚ) ^ j) ^ 2 * ((5 : ℚ) ^ j) ^ 2 := by
-      induction j with
-      | zero => norm_num
-      | succ j ih =>
-        rw [show (j + 1) * 2 + 3 = (j * 2 + 3) + 2 by omega, pow_add, ih]
-        simp only [pow_succ] <;> norm_num <;> ring
-    have exp3 : (10 : ℚ) ^ ((k * 2 + 3) : ℕ) = 1000 * ((2 : ℚ) ^ k) ^ 2 * ((5 : ℚ) ^ k) ^ 2 := by
-      rw [show ((k * 2 + 3) : ℕ) = (k * 2 + 3) by omega]
-      exact powers3 k
-    simp only [val0, exp0, exp1, exp2, exp3]
-    <;> push_cast
-    <;> norm_num [pow_add, show (10 : ℚ) ^ k = (2 : ℚ) ^ k * (5 : ℚ) ^ k by rw [← mul_pow]; norm_num, pow_mul] <;> ring
-  · have val0 : (a (k * 2 + 4) : ℚ) = (-10000 / 99 : ℚ) * ((10 : ℚ) ^ k) ^ 2 + (10990000000 / 99 : ℚ) * ((10 : ℚ) ^ k) ^ 4 := by
-      rw [show k * 2 + 4 = (2 * k + 4) by omega]
-      exact rowValue1 k
-    have powers0 (j : ℕ) : (2 : ℚ) ^ (j * 2 + 2) = 4 * ((2 : ℚ) ^ j) ^ 2 := by
-      induction j with
-      | zero => norm_num
-      | succ j ih =>
-        rw [show (j + 1) * 2 + 2 = (j * 2 + 2) + 2 by omega, pow_add, ih]
-        simp only [pow_succ] <;> norm_num <;> ring
-    have exp0 : (2 : ℚ) ^ ((((k * 2 + 4) : ℕ) : ℤ) - 2) = 4 * ((2 : ℚ) ^ k) ^ 2 := by
-      rw [show ((((k * 2 + 4) : ℕ) : ℤ) - 2) = ((↑(k * 2 + 2) : ℤ)) by omega]
-      exact powers0 k
-    have powers1 (j : ℕ) : (5 : ℚ) ^ (j * 2 + 3) = 125 * ((5 : ℚ) ^ j) ^ 2 := by
-      induction j with
-      | zero => norm_num
-      | succ j ih =>
-        rw [show (j + 1) * 2 + 3 = (j * 2 + 3) + 2 by omega, pow_add, ih]
-        simp only [pow_succ] <;> norm_num <;> ring
-    have exp1 : (5 : ℚ) ^ (((k * 2 + 4) : ℕ) - 1) = 125 * ((5 : ℚ) ^ k) ^ 2 := by
-      rw [show (((k * 2 + 4) : ℕ) - 1) = (k * 2 + 3) by omega]
-      exact powers1 k
-    have powers2 (j : ℕ) : (-10 : ℚ) ^ (j * 2 + 4) = 10000 * ((2 : ℚ) ^ j) ^ 2 * ((5 : ℚ) ^ j) ^ 2 := by
-      induction j with
-      | zero => norm_num
-      | succ j ih =>
-        rw [show (j + 1) * 2 + 4 = (j * 2 + 4) + 2 by omega, pow_add, ih]
-        simp only [pow_succ] <;> norm_num <;> ring
-    have exp2 : (-10 : ℚ) ^ ((k * 2 + 4) : ℕ) = 10000 * ((2 : ℚ) ^ k) ^ 2 * ((5 : ℚ) ^ k) ^ 2 := by
-      rw [show ((k * 2 + 4) : ℕ) = (k * 2 + 4) by omega]
-      exact powers2 k
-    have powers3 (j : ℕ) : (10 : ℚ) ^ (j * 2 + 4) = 10000 * ((2 : ℚ) ^ j) ^ 2 * ((5 : ℚ) ^ j) ^ 2 := by
-      induction j with
-      | zero => norm_num
-      | succ j ih =>
-        rw [show (j + 1) * 2 + 4 = (j * 2 + 4) + 2 by omega, pow_add, ih]
-        simp only [pow_succ] <;> norm_num <;> ring
-    have exp3 : (10 : ℚ) ^ ((k * 2 + 4) : ℕ) = 10000 * ((2 : ℚ) ^ k) ^ 2 * ((5 : ℚ) ^ k) ^ 2 := by
-      rw [show ((k * 2 + 4) : ℕ) = (k * 2 + 4) by omega]
-      exact powers3 k
-    simp only [val0, exp0, exp1, exp2, exp3]
-    <;> push_cast
-    <;> norm_num [pow_add, show (10 : ℚ) ^ k = (2 : ℚ) ^ k * (5 : ℚ) ^ k by rw [← mul_pow]; norm_num, pow_mul] <;> ring
+  obtain ⟨j, rfl⟩ : ∃ j, n = j + 1 := ⟨n - 1, by omega⟩
+  rw [show j + 1 - 1 = j by omega, hz j]
+  linear_combination (1 / 198 : ℚ) * L j
 
 lemma claim1 : ∀ n : ℕ, 3 < n → (a n : ℚ) = 10 * (a (n - 1) : ℚ) + 10000 * (a (n - 2) : ℚ) - 100000 * (a (n - 3) : ℚ) := by
   intro n hn
-  by_cases small : n < 6
-  · interval_cases n <;> norm_num [show a 0 = 1 by rfl, show a 1 = 110 by rfl, show a 2 = 11100 by rfl, show a 3 = 1101000 by rfl, show a 4 = 111010000 by rfl, show a 5 = 11010100000 by rfl] at *
-  obtain ⟨k, hk⟩ : ∃ k : ℕ, n = k * 2 + 6 ∨ n = k * 2 + 7 := ⟨(n - 6) / 2, by omega⟩
-  rcases hk with rfl | rfl
-  · have val0 : (a (k * 2 + 6) : ℚ) = (-10000 / 99 : ℚ) * ((10 : ℚ) ^ (k + 1)) ^ 2 + (10990000000 / 99 : ℚ) * ((10 : ℚ) ^ (k + 1)) ^ 4 := by
-      rw [show k * 2 + 6 = (2 * (k + 1) + 4) by omega]
-      exact rowValue1 (k + 1)
-    have val1 : (a (k * 2 + 6 - 1) : ℚ) = (-1000 / 99 : ℚ) * ((10 : ℚ) ^ (k + 1)) ^ 2 + (109000000 / 99 : ℚ) * ((10 : ℚ) ^ (k + 1)) ^ 4 := by
-      rw [show k * 2 + 6 - 1 = (2 * (k + 1) + 3) by omega]
-      exact rowValue0 (k + 1)
-    have val2 : (a (k * 2 + 6 - 2) : ℚ) = (-10000 / 99 : ℚ) * ((10 : ℚ) ^ k) ^ 2 + (10990000000 / 99 : ℚ) * ((10 : ℚ) ^ k) ^ 4 := by
-      rw [show k * 2 + 6 - 2 = (2 * k + 4) by omega]
-      exact rowValue1 k
-    have val3 : (a (k * 2 + 6 - 3) : ℚ) = (-1000 / 99 : ℚ) * ((10 : ℚ) ^ k) ^ 2 + (109000000 / 99 : ℚ) * ((10 : ℚ) ^ k) ^ 4 := by
-      rw [show k * 2 + 6 - 3 = (2 * k + 3) by omega]
-      exact rowValue0 k
-    simp only [val0, val1, val2, val3]
-    <;> push_cast
-    <;> norm_num [pow_add, pow_mul] <;> ring
-  · have val0 : (a (k * 2 + 7) : ℚ) = (-1000 / 99 : ℚ) * ((10 : ℚ) ^ (k + 2)) ^ 2 + (109000000 / 99 : ℚ) * ((10 : ℚ) ^ (k + 2)) ^ 4 := by
-      rw [show k * 2 + 7 = (2 * (k + 2) + 3) by omega]
-      exact rowValue0 (k + 2)
-    have val1 : (a (k * 2 + 7 - 1) : ℚ) = (-10000 / 99 : ℚ) * ((10 : ℚ) ^ (k + 1)) ^ 2 + (10990000000 / 99 : ℚ) * ((10 : ℚ) ^ (k + 1)) ^ 4 := by
-      rw [show k * 2 + 7 - 1 = (2 * (k + 1) + 4) by omega]
-      exact rowValue1 (k + 1)
-    have val2 : (a (k * 2 + 7 - 2) : ℚ) = (-1000 / 99 : ℚ) * ((10 : ℚ) ^ (k + 1)) ^ 2 + (109000000 / 99 : ℚ) * ((10 : ℚ) ^ (k + 1)) ^ 4 := by
-      rw [show k * 2 + 7 - 2 = (2 * (k + 1) + 3) by omega]
-      exact rowValue0 (k + 1)
-    have val3 : (a (k * 2 + 7 - 3) : ℚ) = (-10000 / 99 : ℚ) * ((10 : ℚ) ^ k) ^ 2 + (10990000000 / 99 : ℚ) * ((10 : ℚ) ^ k) ^ 4 := by
-      rw [show k * 2 + 7 - 3 = (2 * k + 4) by omega]
-      exact rowValue1 k
-    simp only [val0, val1, val2, val3]
-    <;> push_cast
-    <;> norm_num [pow_add, pow_mul] <;> ring
+  obtain ⟨j, rfl⟩ : ∃ j, n = j + 4 := ⟨n - 4, by omega⟩
+  have h1 : 198 * (a (j + 4) : ℚ) = 10 ^ (j + 3) * (9 * (-10) ^ (j + 4) + 2189 * 10 ^ (j + 4) - 20) := L (j + 3)
+  have h2 : 198 * (a (j + 3) : ℚ) = 10 ^ (j + 2) * (9 * (-10) ^ (j + 3) + 2189 * 10 ^ (j + 3) - 20) := L (j + 2)
+  have h3 : 198 * (a (j + 2) : ℚ) = 10 ^ (j + 1) * (9 * (-10) ^ (j + 2) + 2189 * 10 ^ (j + 2) - 20) := L (j + 1)
+  rw [show j + 4 - 1 = j + 3 by omega, show j + 4 - 2 = j + 2 by omega, show j + 4 - 3 = j + 1 by omega]
+  linear_combination (1 / 198 : ℚ) * (h1 - 10 * h2 - 10000 * h3 + 100000 * L j)
 
 lemma convolution : ∀ n : ℕ, (1) * (if 0 ≤ n then (a (n - 0) : ℚ) else 0) + (-10) * (if 1 ≤ n then (a (n - 1) : ℚ) else 0) + (-10000) * (if 2 ≤ n then (a (n - 2) : ℚ) else 0) + (100000) * (if 3 ≤ n then (a (n - 3) : ℚ) else 0) =
       (1) * (if n = 0 then (1 : ℚ) else 0) + (100) * (if n = 1 then (1 : ℚ) else 0) + (-10000) * (if n = 3 then (1 : ℚ) else 0) := by
