@@ -1,8 +1,14 @@
 import OMAStatements.S_oeis_a265429
 
+abbrev Z4 : List Bool := [false, false, false, false]
+abbrev Y4 : List Bool := [true, true, false, true]
+abbrev W4 : List Bool := [false, true, true, true]
+abbrev Z2 : List Bool := [false, false]
+
+
 open OMA.S_oeis_a265429
 
-def blocks (w : List Bool) : ℕ → List Bool → List Bool
+def blocks (w : List Bool) : ℕ -> List Bool -> List Bool
   | 0, tail => tail
   | k + 1, tail => w ++ blocks w k tail
 
@@ -13,102 +19,102 @@ lemma blocks_append (w : List Bool) (k : ℕ) (u v : List Bool) :
   | succ k ih => simp only [blocks, List.append_assoc, ih]
 
 def word0 (k : ℕ) : List Bool :=
-  blocks [false, false, false, false] k ([false, false, false, false, true, true, true, false, true] ++ blocks [true, true, false, true] k [])
+  blocks Z4 k ([false, false, false, false, true, true, true, false, true] ++ blocks Y4 k [])
 
 def word1 (k : ℕ) : List Bool :=
-  blocks [false, false, false, false] k ([false, false, false, false, false, true, true, false, true, true, true] ++ blocks [false, true, true, true] k [])
+  blocks Z4 k ([false, false, false, false, false, true, true, false, true, true, true] ++ blocks W4 k [])
 
 def word2 (k : ℕ) : List Bool :=
-  blocks [false, false, false, false] k ([false, false, false, false, false, false, true, false, true, true, true, false, true] ++ blocks [true, true, false, true] k [])
+  blocks Z4 k ([false, false, false, false, false, false, true, false, true, true, true, false, true] ++ blocks Y4 k [])
 
 def word3 (k : ℕ) : List Bool :=
-  blocks [false, false, false, false] k ([false, false, false, false, false, false, false, true, true, true, true, false, true, true, true] ++ blocks [false, true, true, true] k [])
+  blocks Z4 k ([false, false, false, false, false, false, false, true, true, true, true, false, true, true, true] ++ blocks W4 k [])
 
 lemma align1 (k : ℕ) (tail : List Bool) :
-    blocks [false, false, false, false] (k + 1) tail =
-      [false, false] ++ blocks [false, false, false, false] k ([false, false] ++ tail) := by
+    blocks Z4 (k + 1) tail =
+      Z2 ++ blocks Z4 k (Z2 ++ tail) := by
   induction k with
   | zero => rfl
   | succ k ih =>
-    exact congrArg (fun rest => [false, false, false, false] ++ rest) ih
+    exact congrArg (fun rest => Z4 ++ rest) ih
 
 lemma align2 (k : ℕ) (tail : List Bool) :
-    blocks [true, true, false, true] (k + 1) tail =
-      [true, true, false, true] ++ blocks [true, true, false, true] k tail := by
+    blocks Y4 (k + 1) tail =
+      Y4 ++ blocks Y4 k tail := by
   induction k with
   | zero => rfl
   | succ k ih =>
-    exact congrArg (fun rest => [true, true, false, true] ++ rest) ih
+    exact congrArg (fun rest => Y4 ++ rest) ih
 
 lemma align3 (k : ℕ) (tail : List Bool) :
-    blocks [false, true, true, true] (k + 1) tail =
-      [false, true] ++ blocks [true, true, false, true] k ([true, true] ++ tail) := by
+    blocks W4 (k + 1) tail =
+      [false, true] ++ blocks Y4 k ([true, true] ++ tail) := by
   induction k with
   | zero => rfl
   | succ k ih =>
-    exact congrArg (fun rest => [false, true, true, true] ++ rest) ih
+    exact congrArg (fun rest => W4 ++ rest) ih
 
 lemma scanBlock1 (k : ℕ) (tail : List Bool) :
-    scan false false (blocks [false, false, false, false] k tail) =
-      blocks [false, false, false, false] k (scan false false tail) := by
+    scan false false (blocks Z4 k tail) =
+      blocks Z4 k (scan false false tail) := by
   induction k with
   | zero => rfl
-  | succ k ih => exact congrArg (fun rest => [false, false, false, false] ++ rest) ih
+  | succ k ih => exact congrArg (fun rest => Z4 ++ rest) ih
 
 lemma scanBlock2 (k : ℕ) (tail : List Bool) :
-    scan false true (blocks [true, true, false, true] k tail) =
-      blocks [true, true, false, true] k (scan false true tail) := by
+    scan false true (blocks Y4 k tail) =
+      blocks Y4 k (scan false true tail) := by
   induction k with
   | zero => rfl
-  | succ k ih => exact congrArg (fun rest => [true, true, false, true] ++ rest) ih
+  | succ k ih => exact congrArg (fun rest => Y4 ++ rest) ih
 
 lemma align4 (k : ℕ) (tail : List Bool) :
-    blocks [false, true, true, true] (k + 1) tail =
-      [false, true, true, true] ++ blocks [false, true, true, true] k tail := by
+    blocks W4 (k + 1) tail =
+      W4 ++ blocks W4 k tail := by
   induction k with
   | zero => rfl
   | succ k ih =>
-    exact congrArg (fun rest => [false, true, true, true] ++ rest) ih
+    exact congrArg (fun rest => W4 ++ rest) ih
 
 lemma align5 (k : ℕ) (tail : List Bool) :
-    blocks [true, true, false, true] (k + 1) tail =
-      [true, true] ++ blocks [false, true, true, true] k ([false, true] ++ tail) := by
+    blocks Y4 (k + 1) tail =
+      [true, true] ++ blocks W4 k ([false, true] ++ tail) := by
   induction k with
   | zero => rfl
   | succ k ih =>
-    exact congrArg (fun rest => [true, true, false, true] ++ rest) ih
+    exact congrArg (fun rest => Y4 ++ rest) ih
 
 lemma scanBlock3 (k : ℕ) (tail : List Bool) :
-    scan true true (blocks [false, true, true, true] k tail) =
-      blocks [false, true, true, true] k (scan true true tail) := by
+    scan true true (blocks W4 k tail) =
+      blocks W4 k (scan true true tail) := by
   induction k with
   | zero => rfl
-  | succ k ih => exact congrArg (fun rest => [false, true, true, true] ++ rest) ih
+  | succ k ih => exact congrArg (fun rest => W4 ++ rest) ih
 
 lemma align6 (k : ℕ) (tail : List Bool) :
-    blocks [false, false, false, false] (k + 2) tail =
-      [false, false] ++ blocks [false, false, false, false] k ([false, false, false, false, false, false] ++ tail) := by
+    blocks Z4 (k + 2) tail =
+      Z2 ++ blocks Z4 k ([false, false, false, false, false, false] ++ tail) := by
   induction k with
   | zero => rfl
   | succ k ih =>
-    exact congrArg (fun rest => [false, false, false, false] ++ rest) ih
+    exact congrArg (fun rest => Z4 ++ rest) ih
 
 lemma align7 (k : ℕ) (tail : List Bool) :
-    blocks [true, true, false, true] (k + 2) tail =
-      [true, true, false, true] ++ blocks [true, true, false, true] k ([true, true, false, true] ++ tail) := by
+    blocks Y4 (k + 2) tail =
+      Y4 ++ blocks Y4 k (Y4 ++ tail) := by
   induction k with
   | zero => rfl
   | succ k ih =>
-    exact congrArg (fun rest => [true, true, false, true] ++ rest) ih
+    exact congrArg (fun rest => Y4 ++ rest) ih
 
 lemma phase0 (k : ℕ) :
-    scan false false ((word0 k) ++ [false, false]) =
+    scan false false ((word0 k) ++ Z2) =
       word1 k := by
   cases k with
   | zero => rfl
   | succ k =>
     simp only [word0, word1, List.append_assoc, blocks_append, List.cons_append, List.nil_append]
-    change scan false false (blocks [false, false, false, false] (k + 1) ([false, false, false, false, true, true, true, false, true] ++ blocks [true, true, false, true] (k + 1) ([false, false]))) = blocks [false, false, false, false] (k + 1) ([false, false, false, false, false, true, true, false, true, true, true] ++ blocks [false, true, true, true] (k + 1) [])
+    change scan false false (blocks Z4 (k + 1) ([false, false, false, false, true, true, true, false, true] ++ blocks Y4 (k + 1) (Z2))) = blocks Z4 (k + 1) ([false, false, false, false, false, true, true, false, true, true, true] ++ blocks W4 (k + 1) [])
     conv => lhs; rw [align1]
     conv => lhs; rw [align2]
     conv => rhs; rw [align1]
@@ -117,13 +123,13 @@ lemma phase0 (k : ℕ) :
     <;> rfl
 
 lemma phase1 (k : ℕ) :
-    scan false false ((word1 k) ++ [false, false]) =
+    scan false false ((word1 k) ++ Z2) =
       word2 k := by
   cases k with
   | zero => rfl
   | succ k =>
     simp only [word1, word2, List.append_assoc, blocks_append, List.cons_append, List.nil_append]
-    change scan false false (blocks [false, false, false, false] (k + 1) ([false, false, false, false, false, true, true, false, true, true, true] ++ blocks [false, true, true, true] (k + 1) ([false, false]))) = blocks [false, false, false, false] (k + 1) ([false, false, false, false, false, false, true, false, true, true, true, false, true] ++ blocks [true, true, false, true] (k + 1) [])
+    change scan false false (blocks Z4 (k + 1) ([false, false, false, false, false, true, true, false, true, true, true] ++ blocks W4 (k + 1) (Z2))) = blocks Z4 (k + 1) ([false, false, false, false, false, false, true, false, true, true, true, false, true] ++ blocks Y4 (k + 1) [])
     conv => lhs; rw [align1]
     conv => lhs; rw [align4]
     conv => rhs; rw [align1]
@@ -132,13 +138,13 @@ lemma phase1 (k : ℕ) :
     <;> rfl
 
 lemma phase2 (k : ℕ) :
-    scan false false ((word2 k) ++ [false, false]) =
+    scan false false ((word2 k) ++ Z2) =
       word3 k := by
   cases k with
   | zero => rfl
   | succ k =>
     simp only [word2, word3, List.append_assoc, blocks_append, List.cons_append, List.nil_append]
-    change scan false false (blocks [false, false, false, false] (k + 1) ([false, false, false, false, false, false, true, false, true, true, true, false, true] ++ blocks [true, true, false, true] (k + 1) ([false, false]))) = blocks [false, false, false, false] (k + 1) ([false, false, false, false, false, false, false, true, true, true, true, false, true, true, true] ++ blocks [false, true, true, true] (k + 1) [])
+    change scan false false (blocks Z4 (k + 1) ([false, false, false, false, false, false, true, false, true, true, true, false, true] ++ blocks Y4 (k + 1) (Z2))) = blocks Z4 (k + 1) ([false, false, false, false, false, false, false, true, true, true, true, false, true, true, true] ++ blocks W4 (k + 1) [])
     conv => lhs; rw [align1]
     conv => lhs; rw [align2]
     conv => rhs; rw [align1]
@@ -147,13 +153,13 @@ lemma phase2 (k : ℕ) :
     <;> rfl
 
 lemma phase3 (k : ℕ) :
-    scan false false ((word3 k) ++ [false, false]) =
+    scan false false ((word3 k) ++ Z2) =
       word0 (k + 1) := by
   cases k with
   | zero => rfl
   | succ k =>
     simp only [word3, word0, List.append_assoc, blocks_append, List.cons_append, List.nil_append]
-    change scan false false (blocks [false, false, false, false] (k + 1) ([false, false, false, false, false, false, false, true, true, true, true, false, true, true, true] ++ blocks [false, true, true, true] (k + 1) ([false, false]))) = blocks [false, false, false, false] (k + 2) ([false, false, false, false, true, true, true, false, true] ++ blocks [true, true, false, true] (k + 2) [])
+    change scan false false (blocks Z4 (k + 1) ([false, false, false, false, false, false, false, true, true, true, true, false, true, true, true] ++ blocks W4 (k + 1) (Z2))) = blocks Z4 (k + 2) ([false, false, false, false, true, true, true, false, true] ++ blocks Y4 (k + 2) [])
     conv => lhs; rw [align1]
     conv => lhs; rw [align3]
     conv => rhs; rw [align6]
@@ -161,27 +167,29 @@ lemma phase3 (k : ℕ) :
     simp only [List.cons_append, List.nil_append, scan, scanBlock1, scanBlock2]
     <;> rfl
 
-lemma cycle (k : ℕ) :
-    (row (4 * k + 4) = word0 k ∧ background (4 * k + 4) = false) ∧
-    (row (4 * k + 5) = word1 k ∧ background (4 * k + 5) = false) ∧
-    (row (4 * k + 6) = word2 k ∧ background (4 * k + 6) = false) ∧
-    (row (4 * k + 7) = word3 k ∧ background (4 * k + 7) = false) := by
+lemma bg (n : ℕ) : background n = false := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [background, ih]; rfl
+
+lemma rs (n : ℕ) : row (n + 1) = scan false false (row n ++ Z2) := by
+  simp only [row, bg]
+
+lemma cycle (k : ℕ) : row (4 * k + 4) = word0 k ∧ row (4 * k + 5) = word1 k ∧
+    row (4 * k + 6) = word2 k ∧ row (4 * k + 7) = word3 k := by
   induction k with
   | zero => decide
   | succ k ih =>
-    have h0 : row (4 * (k + 1) + 4) = word0 (k+1) ∧ background (4 * (k + 1) + 4) = false := by
-      rw [show 4 * (k + 1) + 4 = (4 * k + 7) + 1 by omega]
-      exact ⟨by rw [row, ih.2.2.2.1, ih.2.2.2.2]; exact phase3 k, by rw [background, ih.2.2.2.2]; rfl⟩
-    have h1 : row (4 * (k + 1) + 5) = word1 (k+1) ∧ background (4 * (k + 1) + 5) = false := by
-      rw [show 4 * (k + 1) + 5 = (4 * (k + 1) + 4) + 1 by omega]
-      exact ⟨by rw [row, h0.1, h0.2]; exact phase0 (k + 1), by rw [background, h0.2]; rfl⟩
-    have h2 : row (4 * (k + 1) + 6) = word2 (k+1) ∧ background (4 * (k + 1) + 6) = false := by
-      rw [show 4 * (k + 1) + 6 = (4 * (k + 1) + 5) + 1 by omega]
-      exact ⟨by rw [row, h1.1, h1.2]; exact phase1 (k + 1), by rw [background, h1.2]; rfl⟩
-    have h3 : row (4 * (k + 1) + 7) = word3 (k+1) ∧ background (4 * (k + 1) + 7) = false := by
-      rw [show 4 * (k + 1) + 7 = (4 * (k + 1) + 6) + 1 by omega]
-      exact ⟨by rw [row, h2.1, h2.2]; exact phase2 (k + 1), by rw [background, h2.2]; rfl⟩
-    exact ⟨h0, h1, h2, h3⟩
+    obtain ⟨-, -, -, h3⟩ := ih
+    have e0 : row (4 * (k + 1) + 4) = word0 (k + 1) := by
+      rw [show 4 * (k + 1) + 4 = 4 * k + 7 + 1 by ring, rs, h3, phase3]
+    have e1 : row (4 * (k + 1) + 5) = word1 (k + 1) := by
+      rw [show 4 * (k + 1) + 5 = 4 * (k + 1) + 4 + 1 by ring, rs, e0, phase0]
+    have e2 : row (4 * (k + 1) + 6) = word2 (k + 1) := by
+      rw [show 4 * (k + 1) + 6 = 4 * (k + 1) + 5 + 1 by ring, rs, e1, phase1]
+    have e3 : row (4 * (k + 1) + 7) = word3 (k + 1) := by
+      rw [show 4 * (k + 1) + 7 = 4 * (k + 1) + 6 + 1 by ring, rs, e2, phase2]
+    exact ⟨e0, e1, e2, e3⟩
 
 lemma block_count (c : Bool) (w : List Bool) (k : ℕ) (tail : List Bool) :
     (blocks w k tail).count c = k * w.count c + tail.count c := by
@@ -190,66 +198,23 @@ lemma block_count (c : Bool) (w : List Bool) (k : ℕ) (tail : List Bool) :
   | succ k ih => rw [blocks, List.count_append, ih, Nat.succ_mul]; omega
 
 lemma rowCount0 (k : ℕ) : (row (4 * k + 4)).count true = 3 * k + 4 := by
-  rw [(cycle k).1.1]
+  rw [(cycle k).1]
   simp [word0, List.count_append, block_count, List.count_cons] <;> omega
 
 lemma rowCount1 (k : ℕ) : (row (4 * k + 5)).count true = 3 * k + 5 := by
-  rw [(cycle k).2.1.1]
+  rw [(cycle k).2.1]
   simp [word1, List.count_append, block_count, List.count_cons] <;> omega
 
 lemma rowCount2 (k : ℕ) : (row (4 * k + 6)).count true = 3 * k + 5 := by
-  rw [(cycle k).2.2.1.1]
+  rw [(cycle k).2.2.1]
   simp [word2, List.count_append, block_count, List.count_cons] <;> omega
 
 lemma rowCount3 (k : ℕ) : (row (4 * k + 7)).count true = 3 * k + 7 := by
-  rw [(cycle k).2.2.2.1]
+  rw [(cycle k).2.2.2]
   simp [word3, List.count_append, block_count, List.count_cons] <;> omega
 
-lemma values (k : ℕ) :
-    ((a (4 * k + 4) : ℚ) = 13 + 18 * ((k : ℕ) : ℚ) + 6 * ((k : ℕ) : ℚ) ^ 2) ∧
-    ((a (4 * k + 5) : ℚ) = 18 + 21 * ((k : ℕ) : ℚ) + 6 * ((k : ℕ) : ℚ) ^ 2) ∧
-    ((a (4 * k + 6) : ℚ) = 23 + 24 * ((k : ℕ) : ℚ) + 6 * ((k : ℕ) : ℚ) ^ 2) ∧
-    ((a (4 * k + 7) : ℚ) = 30 + 27 * ((k : ℕ) : ℚ) + 6 * ((k : ℕ) : ℚ) ^ 2) := by
-  induction k with
-  | zero => norm_num [show a 4 = 13 by rfl, show a 5 = 18 by rfl, show a 6 = 23 by rfl, show a 7 = 30 by rfl]
-  | succ k ih =>
-    have h0 : (a (4 * (k+1) + 4) : ℚ) = 13 + 18 * ((k+1 : ℕ) : ℚ) + 6 * ((k+1 : ℕ) : ℚ) ^ 2 := by
-      have hs : 4 * (k+1) + 4 = (4 * k + 7) + 1 := by omega
-      rw [hs, a, ← hs, rowCount0]
-      push_cast
-      rw [ih.2.2.2]
-      push_cast
-      simp only [pow_succ]
-      ring
-    have h1 : (a (4 * (k+1) + 5) : ℚ) = 18 + 21 * ((k+1 : ℕ) : ℚ) + 6 * ((k+1 : ℕ) : ℚ) ^ 2 := by
-      have hs : 4 * (k+1) + 5 = (4 * (k+1) + 4) + 1 := by omega
-      rw [hs, a, ← hs, rowCount1]
-      push_cast
-      rw [h0]
-      push_cast
-      simp only [pow_succ]
-      ring
-    have h2 : (a (4 * (k+1) + 6) : ℚ) = 23 + 24 * ((k+1 : ℕ) : ℚ) + 6 * ((k+1 : ℕ) : ℚ) ^ 2 := by
-      have hs : 4 * (k+1) + 6 = (4 * (k+1) + 5) + 1 := by omega
-      rw [hs, a, ← hs, rowCount2]
-      push_cast
-      rw [h1]
-      push_cast
-      simp only [pow_succ]
-      ring
-    have h3 : (a (4 * (k+1) + 7) : ℚ) = 30 + 27 * ((k+1 : ℕ) : ℚ) + 6 * ((k+1 : ℕ) : ℚ) ^ 2 := by
-      have hs : 4 * (k+1) + 7 = (4 * (k+1) + 6) + 1 := by omega
-      rw [hs, a, ← hs, rowCount3]
-      push_cast
-      rw [h2]
-      push_cast
-      simp only [pow_succ]
-      ring
-    exact ⟨h0, h1, h2, h3⟩
-lemma value0 (k : ℕ) : (a (4 * k + 4) : ℚ) = 13 + 18 * ((k : ℕ) : ℚ) + 6 * ((k : ℕ) : ℚ) ^ 2 := (values k).1
-lemma value1 (k : ℕ) : (a (4 * k + 5) : ℚ) = 18 + 21 * ((k : ℕ) : ℚ) + 6 * ((k : ℕ) : ℚ) ^ 2 := (values k).2.1
-lemma value2 (k : ℕ) : (a (4 * k + 6) : ℚ) = 23 + 24 * ((k : ℕ) : ℚ) + 6 * ((k : ℕ) : ℚ) ^ 2 := (values k).2.2.1
-lemma value3 (k : ℕ) : (a (4 * k + 7) : ℚ) = 30 + 27 * ((k : ℕ) : ℚ) + 6 * ((k : ℕ) : ℚ) ^ 2 := (values k).2.2.2
+lemma aS (n : ℕ) : (a (n + 1) : ℚ) = a n + (row (n + 1)).count true := by
+  simp [a]
 
 lemma initial0 : a 0 = 1 := by rfl
 lemma initial1 : a 1 = 3 := by rfl
@@ -258,67 +223,33 @@ lemma initial3 : a 3 = 9 := by rfl
 lemma initial4 : a 4 = 13 := by rfl
 lemma initial5 : a 5 = 18 := by rfl
 
-lemma B (k : ℕ) : (a (4 * k) : ℚ) = 6 * k ^ 2 + 6 * k + 1 ∧ (a (4 * k + 1) : ℚ) = 6 * k ^ 2 + 9 * k + 3 ∧
+lemma B (k : ℕ) : (a (4 * k) : ℚ) = 6 * k ^ 2 + 6 * k + 1 ∧
+    (a (4 * k + 1) : ℚ) = 6 * k ^ 2 + 9 * k + 3 ∧
     (a (4 * k + 2) : ℚ) = 6 * k ^ 2 + 12 * k + 5 ∧ (a (4 * k + 3) : ℚ) = 6 * k ^ 2 + 15 * k + 9 := by
-  rcases k with _ | k
-  · norm_num [initial0, initial1, initial2, initial3]
-  · rw [show 4 * (k + 1) = 4 * k + 4 by ring, value0, show 4 * k + 4 + 1 = 4 * k + 5 by ring, value1,
-      show 4 * k + 4 + 2 = 4 * k + 6 by ring, value2, show 4 * k + 4 + 3 = 4 * k + 7 by ring, value3]
-    push_cast
-    exact ⟨by ring, by ring, by ring, by ring⟩
+  induction k with
+  | zero => norm_num [initial0, initial1, initial2, initial3]
+  | succ k ih =>
+    obtain ⟨h0, h1, h2, h3⟩ := ih
+    have e0 : (a (4 * k + 4) : ℚ) = a (4 * k + 3) + ((row (4 * k + 4)).count true : ℚ) := aS (4 * k + 3)
+    have e1 : (a (4 * k + 5) : ℚ) = a (4 * k + 4) + ((row (4 * k + 5)).count true : ℚ) := aS (4 * k + 4)
+    have e2 : (a (4 * k + 6) : ℚ) = a (4 * k + 5) + ((row (4 * k + 6)).count true : ℚ) := aS (4 * k + 5)
+    have e3 : (a (4 * k + 7) : ℚ) = a (4 * k + 6) + ((row (4 * k + 7)).count true : ℚ) := aS (4 * k + 6)
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · rw [show 4 * (k + 1) = 4 * k + 4 by ring, e0, rowCount0, h3]; push_cast; ring
+    · rw [show 4 * (k + 1) + 1 = 4 * k + 5 by ring, e1, rowCount1, e0, rowCount0, h3]; push_cast; ring
+    · rw [show 4 * (k + 1) + 2 = 4 * k + 6 by ring, e2, rowCount2, e1, rowCount1, e0, rowCount0, h3]; push_cast; ring
+    · rw [show 4 * (k + 1) + 3 = 4 * k + 7 by ring, e3, rowCount3, e2, rowCount2, e1, rowCount1, e0, rowCount0, h3]; push_cast; ring
 
-set_option maxHeartbeats 400000 in
-lemma bracketQ : ∀ n : ℕ, 8 * (a n : ℚ) < 3 * ((n : ℚ) + 2) ^ 2 ∧ 3 * ((n : ℚ) + 2) ^ 2 ≤ 8 * ((a n : ℚ) + 1) := by
-  intro n
-  refine ⟨?_, ?_⟩
+lemma bracketQ (n : ℕ) : 8 * (a n : ℚ) < 3 * ((n : ℚ) + 2) ^ 2 ∧ 3 * ((n : ℚ) + 2) ^ 2 ≤ 8 * ((a n : ℚ) + 1) := by
+  obtain ⟨k, rfl | rfl | rfl | rfl⟩ : ∃ k : ℕ, n = 4 * k ∨ n = 4 * k + 1 ∨ n = 4 * k + 2 ∨ n = 4 * k + 3 :=
+    ⟨n / 4, by omega⟩
   all_goals
-    by_cases small : n < 4
-    · interval_cases n <;> norm_num [Nat.odd_iff, Nat.even_iff, Int.toNat, Complex.I_pow_four, Complex.I_pow_three, Complex.I_sq, initial0, initial1, initial2, initial3] at *
-    obtain ⟨k, hk⟩ : ∃ k : ℕ, n = 4 * k + 4 ∨ n = 4 * k + 5 ∨ n = 4 * k + 6 ∨ n = 4 * k + 7 := by
-      exact ⟨(n - 4) / 4, by omega⟩
-    rcases hk with hk | hk | hk | hk
-    · have v0 : (a n : ℚ) = 13 + 18 * ((k : ℕ) : ℚ) + 6 * ((k : ℕ) : ℚ) ^ 2 := by
-        rw [show n = 4 * k + 4 by omega]
-        exact value0 k
-      simp only [v0]
-      try rw [hk]
-      all_goals
-        push_cast
-        norm_num [pow_succ, pow_add, pow_mul]
-        all_goals try simp only [one_pow]
-        all_goals ring_nf <;> norm_num <;> linarith only []
-    · have v0 : (a n : ℚ) = 18 + 21 * ((k : ℕ) : ℚ) + 6 * ((k : ℕ) : ℚ) ^ 2 := by
-        rw [show n = 4 * k + 5 by omega]
-        exact value1 k
-      simp only [v0]
-      try rw [hk]
-      all_goals
-        push_cast
-        norm_num [pow_succ, pow_add, pow_mul]
-        all_goals try simp only [one_pow]
-        all_goals ring_nf <;> norm_num <;> linarith only []
-    · have v0 : (a n : ℚ) = 23 + 24 * ((k : ℕ) : ℚ) + 6 * ((k : ℕ) : ℚ) ^ 2 := by
-        rw [show n = 4 * k + 6 by omega]
-        exact value2 k
-      simp only [v0]
-      try rw [hk]
-      all_goals
-        push_cast
-        norm_num [pow_succ, pow_add, pow_mul]
-        all_goals try simp only [one_pow]
-        all_goals ring_nf <;> norm_num <;> linarith only []
-    · have v0 : (a n : ℚ) = 30 + 27 * ((k : ℕ) : ℚ) + 6 * ((k : ℕ) : ℚ) ^ 2 := by
-        rw [show n = 4 * k + 7 by omega]
-        exact value3 k
-      simp only [v0]
-      try rw [hk]
-      all_goals
-        push_cast
-        norm_num [pow_succ, pow_add, pow_mul]
-        all_goals try simp only [one_pow]
-        all_goals ring_nf <;> norm_num <;> linarith only []
+    obtain ⟨h0, h1, h2, h3⟩ := B k
+    simp only [h0, h1, h2, h3]
+    push_cast
+    constructor <;> nlinarith
 
-lemma bracket (n : ℕ) : 8 * a n < 3 * (n+2)^2 ∧ 3*(n+2)^2 ≤ 8*(a n+1) := by
+lemma bracket (n : ℕ) : 8 * a n < 3 * (n + 2) ^ 2 ∧ 3 * (n + 2) ^ 2 ≤ 8 * (a n + 1) := by
   exact ⟨by exact_mod_cast (bracketQ n).1, by exact_mod_cast (bracketQ n).2⟩
 
 lemma floorJump (k : ℕ) :
@@ -369,7 +300,7 @@ lemma claim3 : ∀ k : ℕ, (∃ n : ℕ, a n = k) ↔ 0 < k ∧ ⌊Real.sqrt (8
     have h := bracket n
     have hn : 4 ≤ (n+2)^2 := Nat.pow_le_pow_left (by omega : 2 ≤ n+2) 2
     exact ⟨by omega, n+2, h⟩
-  · rintro ⟨hk, m, h₁, h₂⟩
+  · rintro ⟨hk, m, hh1, hh2⟩
     have hm : 2 ≤ m := by
       by_contra! h
       interval_cases m <;> omega
