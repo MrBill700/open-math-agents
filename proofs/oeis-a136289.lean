@@ -3,239 +3,149 @@ import Mathlib
 
 /-!
 Proof of the four conjectured formulas of OEIS A136289 (pennies added at generation `n`).
+Credit: the entry records an argument of Charlie Neder (Jun 22 2018).
 
-Write a lattice point `(x, y)` through its barycentric triple `(x, y, 1 - x - y)` and let its
-spread be max minus min (`ok s c` says the spread is at most `s`). The starting triangle is the
-set of spread `1`. Two local facts drive everything:
-* `lower`: a point of spread `s + 1` (with `s ≥ 1`) has at least two neighbours of spread `≤ s`;
-* `upper`: a point of spread `≥ s + 2` has at most one neighbour of spread `≤ s`.
-By induction `placed n` is exactly the set of spread `≤ n + 1` (`mem_placed`), so generation
-`n + 1` is the ring of spread `n + 2`. The 3-fold rotation `(a, b, c) ↦ (b, c, a)` cuts each ring
-into three copies of a fundamental piece made of two lattice segments, which gives
-`a n = 3 * (2 * n / 3) + 3` (`a_closed`). The four formulas follow from this closed form.
+Barycentric triple of a lattice point `c` has spread `ok s c` (max minus min at most `s`).
+`placed n` is the set of spread at most `n + 1`, so generation `n + 1` is the ring of spread
+`n + 2`. The ring is three rotated copies of one piece of two segments.
 -/
 
 namespace A136289Proof
 
 open OMA.S_oeis_a136289
 
-/-- `ok s c`: the barycentric triple `(x, y, 1 - x - y)` of `c` has spread (max minus min)
-at most `s`. -/
-def ok (s : ℤ) (c : ℤ × ℤ) : Prop :=
+abbrev ok (s : ℤ) (c : ℤ × ℤ) : Prop :=
   c.1 - c.2 ≤ s ∧ c.2 - c.1 ≤ s ∧ c.1 - (1 - c.1 - c.2) ≤ s ∧ (1 - c.1 - c.2) - c.1 ≤ s ∧
     c.2 - (1 - c.1 - c.2) ≤ s ∧ (1 - c.1 - c.2) - c.2 ≤ s
 
-instance (s : ℤ) (c : ℤ × ℤ) : Decidable (ok s c) := by unfold ok; infer_instance
+theorem key (s x y : ℤ) (hs : 1 ≤ s) (h : ¬ ok s (x, y)) :
+    2 ≤ (nbrs (x, y)).countP (fun e => decide (ok s e)) ↔ ok (s + 1) (x, y) := by
+  simp only [nbrs, List.countP_cons, List.countP_nil, decide_eq_true_eq, ok] at *
+  constructor
+  · intro h2; split_ifs at h2 <;> omega
+  · intro h2; split_ifs <;> (try constructorm* _ ∧ _) <;> omega
 
-theorem countP_le_one {α : Type*} (p : α → Bool) :
-    ∀ l : List α, l.Pairwise (fun x y => ¬ (p x = true ∧ p y = true)) → l.countP p ≤ 1
-  | [], _ => by simp
-  | x :: l, h => by
-    rw [List.pairwise_cons] at h
-    rw [List.countP_cons]
-    by_cases hx : p x = true
-    · have : l.countP p = 0 := by
-        rw [List.countP_eq_zero]
-        intro y hy hpy
-        exact h.1 y hy ⟨hx, hpy⟩
-      simp [this, hx]
-    · have := countP_le_one p l h.2
-      simp [hx]
-      omega
-
-/-- A cell of spread at least `s + 2` has at most one neighbour of spread at most `s`. -/
-theorem upper (c : ℤ × ℤ) (s : ℤ) (h : ¬ ok (s + 1) c) :
-    (nbrs c).countP (fun e => decide (ok s e)) ≤ 1 := by
-  apply countP_le_one
-  obtain ⟨x, y⟩ := c
-  simp only [ok] at h
-  simp only [nbrs, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false,
-    forall_eq_or_imp, forall_eq, decide_eq_true_eq, List.Pairwise.nil, and_true, false_implies, implies_true]
-  constructorm* _ ∧ _
-  all_goals (simp only [ok]; omega)
-
-/-- A cell of spread `s + 1` with `s ≥ 1` has at least two neighbours of spread at most `s`. -/
-theorem lower (c : ℤ × ℤ) (s : ℤ) (hs : 1 ≤ s) (h : ok (s + 1) c) (h' : ¬ ok s c) :
-    2 ≤ (nbrs c).countP (fun e => decide (ok s e)) := by
-  obtain ⟨x, y⟩ := c
-  simp only [ok] at h h'
-  simp only [nbrs, List.countP_cons, List.countP_nil, decide_eq_true_eq]
-  rcases lt_trichotomy x y with hxy | hxy | hxy <;>
-  rcases lt_trichotomy y (1 - x - y) with hyz | hyz | hyz <;>
-  rcases lt_trichotomy x (1 - x - y) with hxz | hxz | hxz <;>
-  rcases le_or_gt (y - x) 1 with h1 | h1 <;>
-  rcases le_or_gt (x - y) 1 with h2 | h2 <;>
-  rcases le_or_gt ((1 - x - y) - y) 1 with h3 | h3 <;>
-  rcases le_or_gt (y - (1 - x - y)) 1 with h4 | h4 <;>
-  rcases le_or_gt ((1 - x - y) - x) 1 with h5 | h5 <;>
-  rcases le_or_gt (x - (1 - x - y)) 1 with h6 | h6 <;>
-  first
-  | (exfalso; omega)
-  | (rw [if_pos (show ok s (x + 1, y) by simp only [ok]; omega), if_pos (show ok s (x - 1, y) by simp only [ok]; omega)]; omega)
-  | (rw [if_pos (show ok s (x + 1, y) by simp only [ok]; omega), if_pos (show ok s (x, y + 1) by simp only [ok]; omega)]; omega)
-  | (rw [if_pos (show ok s (x + 1, y) by simp only [ok]; omega), if_pos (show ok s (x, y - 1) by simp only [ok]; omega)]; omega)
-  | (rw [if_pos (show ok s (x + 1, y) by simp only [ok]; omega), if_pos (show ok s (x + 1, y - 1) by simp only [ok]; omega)]; omega)
-  | (rw [if_pos (show ok s (x + 1, y) by simp only [ok]; omega), if_pos (show ok s (x - 1, y + 1) by simp only [ok]; omega)]; omega)
-  | (rw [if_pos (show ok s (x - 1, y) by simp only [ok]; omega), if_pos (show ok s (x, y + 1) by simp only [ok]; omega)]; omega)
-  | (rw [if_pos (show ok s (x - 1, y) by simp only [ok]; omega), if_pos (show ok s (x, y - 1) by simp only [ok]; omega)]; omega)
-  | (rw [if_pos (show ok s (x - 1, y) by simp only [ok]; omega), if_pos (show ok s (x + 1, y - 1) by simp only [ok]; omega)]; omega)
-  | (rw [if_pos (show ok s (x - 1, y) by simp only [ok]; omega), if_pos (show ok s (x - 1, y + 1) by simp only [ok]; omega)]; omega)
-  | (rw [if_pos (show ok s (x, y + 1) by simp only [ok]; omega), if_pos (show ok s (x, y - 1) by simp only [ok]; omega)]; omega)
-  | (rw [if_pos (show ok s (x, y + 1) by simp only [ok]; omega), if_pos (show ok s (x + 1, y - 1) by simp only [ok]; omega)]; omega)
-  | (rw [if_pos (show ok s (x, y + 1) by simp only [ok]; omega), if_pos (show ok s (x - 1, y + 1) by simp only [ok]; omega)]; omega)
-  | (rw [if_pos (show ok s (x, y - 1) by simp only [ok]; omega), if_pos (show ok s (x + 1, y - 1) by simp only [ok]; omega)]; omega)
-  | (rw [if_pos (show ok s (x, y - 1) by simp only [ok]; omega), if_pos (show ok s (x - 1, y + 1) by simp only [ok]; omega)]; omega)
-  | (rw [if_pos (show ok s (x + 1, y - 1) by simp only [ok]; omega), if_pos (show ok s (x - 1, y + 1) by simp only [ok]; omega)]; omega)
-
-theorem mem_nbrs_symm (c e : ℤ × ℤ) (h : e ∈ nbrs c) : c ∈ nbrs e := by
-  obtain ⟨x, y⟩ := c
-  obtain ⟨u, v⟩ := e
-  simp only [nbrs, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at h ⊢
-  omega
+theorem nb (c e : ℤ × ℤ) (h : e ∈ nbrs c) : c ∈ nbrs e := by
+  obtain ⟨x, y⟩ := c; obtain ⟨u, v⟩ := e; simp [nbrs] at h ⊢; omega
 
 theorem mem_placed : ∀ (n : ℕ) (c : ℤ × ℤ), c ∈ placed n ↔ ok ((n : ℤ) + 1) c
-  | 0, ⟨x, y⟩ => by
-    simp only [placed, Finset.mem_insert, Finset.mem_singleton, Prod.mk.injEq, ok]
-    push_cast
-    omega
-  | n + 1, c => by
+  | 0, ⟨x, y⟩ => by simp [placed, ok] <;> omega
+  | n + 1, ⟨x, y⟩ => by
     have ih := mem_placed n
     simp only [placed, Finset.mem_union, Finset.mem_filter, Finset.mem_biUnion,
-      List.mem_toFinset]
-    have hcount : (nbrs c).countP (fun e => decide (e ∈ placed n)) =
-        (nbrs c).countP (fun e => decide (ok ((n : ℤ) + 1) e)) := by
-      apply List.countP_congr
-      intro e _
-      simp [ih]
-    rw [ih, hcount]
+      List.mem_toFinset, ih]
     push_cast
-    constructor
-    · rintro (h | ⟨_, _, h2⟩)
-      · simp only [ok] at h ⊢
-        omega
-      · by_contra hc
-        have := upper c ((n : ℤ) + 1) hc
-        omega
-    · intro h
-      by_cases h0 : ok ((n : ℤ) + 1) c
-      · exact Or.inl h0
-      · have h2 := lower c ((n : ℤ) + 1) (by omega) h h0
-        refine Or.inr ⟨?_, h0, h2⟩
-        have : 0 < (nbrs c).countP (fun e => decide (ok ((n : ℤ) + 1) e)) := by omega
-        rw [List.countP_pos_iff] at this
-        obtain ⟨e, he, hok⟩ := this
-        exact ⟨e, (ih e).2 (by simpa using hok), mem_nbrs_symm c e he⟩
-
-theorem mem_img (I : Finset ℤ) (f : ℤ → ℤ × ℤ) (g : ℤ × ℤ → ℤ) (hg : ∀ t, g (f t) = t)
-    (c : ℤ × ℤ) : c ∈ I.image f ↔ g c ∈ I ∧ f (g c) = c := by
-  constructor
-  · rintro h
-    obtain ⟨t, ht, rfl⟩ := Finset.mem_image.1 h
-    simp [hg, ht]
-  · rintro ⟨h1, h2⟩
-    exact Finset.mem_image.2 ⟨g c, h1, h2⟩
+    by_cases h0 : ok ((n : ℤ) + 1) (x, y)
+    · refine iff_of_true (Or.inl h0) ?_
+      simp only [ok] at h0 ⊢; omega
+    · have k := key _ x y (by omega) h0
+      constructor
+      · rintro (h | h)
+        · exact absurd h h0
+        · exact k.1 h.2.2
+      · intro h
+        right
+        have h3 : 0 < (nbrs (x, y)).countP (fun e => decide (ok ((n : ℤ) + 1) e)) := by
+          have := k.2 h; omega
+        obtain ⟨e, he, hok⟩ := List.countP_pos_iff.1 h3
+        exact ⟨⟨e, of_decide_eq_true hok, nb _ _ he⟩, h0, k.2 h⟩
 
 noncomputable def I1 (s : ℤ) : Finset ℤ := Finset.Icc ((1 + s) / 3 + 1) ((1 + 2 * s) / 3)
 noncomputable def I2 (s : ℤ) : Finset ℤ := Finset.Icc ((s + 3) / 3) ((2 * s) / 3)
 
-/-- The ring of cells of spread exactly `s`, cut into six segments. -/
-noncomputable def U (s : ℤ) : Finset (ℤ × ℤ) :=
-  (I1 s).image (fun t => (t, t - s)) ∪ (I2 s).image (fun t => (t, 1 - 2 * t + s)) ∪
-  (I1 s).image (fun t => (t - s, 1 - 2 * t + s)) ∪ (I2 s).image (fun t => (1 - 2 * t + s, t - s)) ∪
-  (I1 s).image (fun t => (1 - 2 * t + s, t)) ∪ (I2 s).image (fun t => (t - s, t))
+def rot (c : ℤ × ℤ) : ℤ × ℤ := (c.2, 1 - c.1 - c.2)
 
-theorem mem_P0 (s : ℤ) (c : ℤ × ℤ) : c ∈ (I1 s).image (fun t => (t, t - s)) ↔
-    ((1 + s) / 3 + 1 ≤ c.1 ∧ c.1 ≤ (1 + 2 * s) / 3) ∧ c.2 = c.1 - s := by
-  rw [mem_img _ _ (fun c => c.1) (fun t => rfl)]
+theorem rot3 (c : ℤ × ℤ) : rot (rot (rot c)) = c := by
+  obtain ⟨x, y⟩ := c; simp only [rot, Prod.mk.injEq]; omega
+
+theorem rot_inj : Function.Injective rot :=
+  Function.LeftInverse.injective (g := fun c => rot (rot c)) rot3
+
+theorem rot2_inj : Function.Injective (fun c : ℤ × ℤ => rot (rot c)) :=
+  Function.LeftInverse.injective (g := rot) rot3
+
+theorem inj1 (s : ℤ) : Function.Injective (fun t : ℤ => (t, t - s)) := fun _ _ h => congrArg Prod.fst h
+
+theorem inj2 (s : ℤ) : Function.Injective (fun t : ℤ => (t, 1 - 2 * t + s)) :=
+  fun _ _ h => congrArg Prod.fst h
+
+noncomputable def P (s : ℤ) : Finset (ℤ × ℤ) :=
+  (I1 s).image (fun t => (t, t - s)) ∪ (I2 s).image (fun t => (t, 1 - 2 * t + s))
+
+noncomputable def U (s : ℤ) : Finset (ℤ × ℤ) := P s ∪ (P s).image rot ∪ (P s).image (fun c => rot (rot c))
+
+theorem memA (s : ℤ) (c : ℤ × ℤ) : c ∈ (I1 s).image (fun t => (t, t - s)) ↔
+    c.1 ∈ I1 s ∧ c.2 = c.1 - s := by
   obtain ⟨x, y⟩ := c
-  simp only [I1, Finset.mem_Icc, Prod.mk.injEq, true_and, and_true]
-  constructor <;> intro h <;> omega
-
-theorem mem_P1 (s : ℤ) (c : ℤ × ℤ) : c ∈ (I2 s).image (fun t => (t, 1 - 2 * t + s)) ↔
-    ((s + 3) / 3 ≤ c.1 ∧ c.1 ≤ (2 * s) / 3) ∧ c.2 = 1 - 2 * c.1 + s := by
-  rw [mem_img _ _ (fun c => c.1) (fun t => rfl)]
-  obtain ⟨x, y⟩ := c
-  simp only [I2, Finset.mem_Icc, Prod.mk.injEq, true_and, and_true]
-  constructor <;> intro h <;> omega
-
-theorem mem_P2 (s : ℤ) (c : ℤ × ℤ) : c ∈ (I1 s).image (fun t => (t - s, 1 - 2 * t + s)) ↔
-    ((1 + s) / 3 + 1 ≤ c.1 + s ∧ c.1 + s ≤ (1 + 2 * s) / 3) ∧ c.2 = 1 - 2 * (c.1 + s) + s := by
-  rw [mem_img _ _ (fun c => c.1 + s) (fun t => by simp)]
-  obtain ⟨x, y⟩ := c
-  simp only [I1, Finset.mem_Icc, Prod.mk.injEq, true_and, and_true]
-  constructor <;> intro h <;> omega
-
-theorem mem_P3 (s : ℤ) (c : ℤ × ℤ) : c ∈ (I2 s).image (fun t => (1 - 2 * t + s, t - s)) ↔
-    ((s + 3) / 3 ≤ c.2 + s ∧ c.2 + s ≤ (2 * s) / 3) ∧ c.1 = 1 - 2 * (c.2 + s) + s := by
-  rw [mem_img _ _ (fun c => c.2 + s) (fun t => by simp)]
-  obtain ⟨x, y⟩ := c
-  simp only [I2, Finset.mem_Icc, Prod.mk.injEq, true_and, and_true]
-  constructor <;> intro h <;> omega
-
-theorem mem_P4 (s : ℤ) (c : ℤ × ℤ) : c ∈ (I1 s).image (fun t => (1 - 2 * t + s, t)) ↔
-    ((1 + s) / 3 + 1 ≤ c.2 ∧ c.2 ≤ (1 + 2 * s) / 3) ∧ c.1 = 1 - 2 * c.2 + s := by
-  rw [mem_img _ _ (fun c => c.2) (fun t => rfl)]
-  obtain ⟨x, y⟩ := c
-  simp only [I1, Finset.mem_Icc, Prod.mk.injEq, true_and, and_true]
-  constructor <;> intro h <;> omega
-
-theorem mem_P5 (s : ℤ) (c : ℤ × ℤ) : c ∈ (I2 s).image (fun t => (t - s, t)) ↔
-    ((s + 3) / 3 ≤ c.2 ∧ c.2 ≤ (2 * s) / 3) ∧ c.1 = c.2 - s := by
-  rw [mem_img _ _ (fun c => c.2) (fun t => rfl)]
-  obtain ⟨x, y⟩ := c
-  simp only [I2, Finset.mem_Icc, Prod.mk.injEq, true_and, and_true]
-  constructor <;> intro h <;> omega
-
-theorem mem_U (s : ℤ) (c : ℤ × ℤ) : c ∈ U s ↔
-    (((1 + s) / 3 + 1 ≤ c.1 ∧ c.1 ≤ (1 + 2 * s) / 3) ∧ c.2 = c.1 - s) ∨
-    (((s + 3) / 3 ≤ c.1 ∧ c.1 ≤ (2 * s) / 3) ∧ c.2 = 1 - 2 * c.1 + s) ∨
-    (((1 + s) / 3 + 1 ≤ c.1 + s ∧ c.1 + s ≤ (1 + 2 * s) / 3) ∧ c.2 = 1 - 2 * (c.1 + s) + s) ∨
-    (((s + 3) / 3 ≤ c.2 + s ∧ c.2 + s ≤ (2 * s) / 3) ∧ c.1 = 1 - 2 * (c.2 + s) + s) ∨
-    (((1 + s) / 3 + 1 ≤ c.2 ∧ c.2 ≤ (1 + 2 * s) / 3) ∧ c.1 = 1 - 2 * c.2 + s) ∨
-    (((s + 3) / 3 ≤ c.2 ∧ c.2 ≤ (2 * s) / 3) ∧ c.1 = c.2 - s) := by
-  simp only [U, Finset.mem_union, mem_P0, mem_P1, mem_P2, mem_P3, mem_P4, mem_P5, or_assoc]
-
-theorem ring_iff (s : ℤ) (hs : 1 ≤ s) (c : ℤ × ℤ) : (ok s c ∧ ¬ ok (s - 1) c) ↔ c ∈ U s := by
-  rw [mem_U]
-  obtain ⟨x, y⟩ := c
-  simp only [ok]
   constructor
+  · intro h
+    obtain ⟨t, ht, h⟩ := Finset.mem_image.1 h
+    simp only [Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact ⟨ht, rfl⟩
   · rintro ⟨h1, h2⟩
-    rcases le_or_gt y x with hyx | hyx <;> rcases le_or_gt (1 - x - y) x with hzx | hzx <;>
-      rcases le_or_gt (1 - x - y) y with hzy | hzy <;> omega
-  · rintro (h | h | h | h | h | h) <;> omega
+    exact Finset.mem_image.2 ⟨x, h1, by dsimp only at h2 ⊢; rw [h2]⟩
 
-theorem card_U (s : ℤ) (hs : 1 ≤ s) : (U s).card = 3 * ((I1 s).card + (I2 s).card) := by
-  have e0 : ((I1 s).image (fun t => (t, t - s))).card = (I1 s).card :=
-    Finset.card_image_of_injective _ (fun a b h => by simp only [Prod.mk.injEq] at h; omega)
-  have e1 : ((I2 s).image (fun t => (t, 1 - 2 * t + s))).card = (I2 s).card :=
-    Finset.card_image_of_injective _ (fun a b h => by simp only [Prod.mk.injEq] at h; omega)
-  have e2 : ((I1 s).image (fun t => (t - s, 1 - 2 * t + s))).card = (I1 s).card :=
-    Finset.card_image_of_injective _ (fun a b h => by simp only [Prod.mk.injEq] at h; omega)
-  have e3 : ((I2 s).image (fun t => (1 - 2 * t + s, t - s))).card = (I2 s).card :=
-    Finset.card_image_of_injective _ (fun a b h => by simp only [Prod.mk.injEq] at h; omega)
-  have e4 : ((I1 s).image (fun t => (1 - 2 * t + s, t))).card = (I1 s).card :=
-    Finset.card_image_of_injective _ (fun a b h => by simp only [Prod.mk.injEq] at h; omega)
-  have e5 : ((I2 s).image (fun t => (t - s, t))).card = (I2 s).card :=
-    Finset.card_image_of_injective _ (fun a b h => by simp only [Prod.mk.injEq] at h; omega)
-  unfold U
-  rw [Finset.card_union_of_disjoint, Finset.card_union_of_disjoint, Finset.card_union_of_disjoint,
-    Finset.card_union_of_disjoint, Finset.card_union_of_disjoint, e0, e1, e2, e3, e4, e5]
+theorem memB (s : ℤ) (c : ℤ × ℤ) : c ∈ (I2 s).image (fun t => (t, 1 - 2 * t + s)) ↔
+    c.1 ∈ I2 s ∧ c.2 = 1 - 2 * c.1 + s := by
+  obtain ⟨x, y⟩ := c
+  constructor
+  · intro h
+    obtain ⟨t, ht, h⟩ := Finset.mem_image.1 h
+    simp only [Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact ⟨ht, rfl⟩
+  · rintro ⟨h1, h2⟩
+    exact Finset.mem_image.2 ⟨x, h1, by dsimp only at h2 ⊢; rw [h2]⟩
+
+theorem memP (s : ℤ) (c : ℤ × ℤ) : c ∈ P s ↔
+    (c.1 ∈ I1 s ∧ c.2 = c.1 - s) ∨ (c.1 ∈ I2 s ∧ c.2 = 1 - 2 * c.1 + s) := by
+  rw [P, Finset.mem_union, memA, memB]
+
+theorem mA (I : Finset (ℤ × ℤ)) (c : ℤ × ℤ) : c ∈ I.image rot ↔ rot (rot c) ∈ I :=
+  ⟨fun h => by obtain ⟨a, ha, rfl⟩ := Finset.mem_image.1 h; rwa [rot3],
+    fun h => Finset.mem_image.2 ⟨rot (rot c), h, rot3 c⟩⟩
+
+theorem mB (I : Finset (ℤ × ℤ)) (c : ℤ × ℤ) : c ∈ I.image (fun c => rot (rot c)) ↔ rot c ∈ I :=
+  ⟨fun h => by obtain ⟨a, ha, rfl⟩ := Finset.mem_image.1 h; simpa [rot3] using ha,
+    fun h => Finset.mem_image.2 ⟨rot c, h, rot3 c⟩⟩
+
+theorem ring_iff (m : ℤ) (hm : 0 ≤ m) (c : ℤ × ℤ) :
+    (ok (m + 1) c ∧ ¬ ok m c) ↔ c ∈ U (m + 1) := by
+  obtain ⟨x, y⟩ := c
+  rw [U, Finset.mem_union, Finset.mem_union, mA, mB]
+  simp only [memP, I1, I2, Finset.mem_Icc, rot, ok]
+  omega
+
+theorem cardP (s : ℤ) : (P s).card = (I1 s).card + (I2 s).card := by
+  rw [P, Finset.card_union_of_disjoint, Finset.card_image_of_injective _ (inj1 s),
+    Finset.card_image_of_injective _ (inj2 s)]
+  rw [Finset.disjoint_left]
+  rintro ⟨x, y⟩ h1 h2
+  rw [memA] at h1
+  rw [memB] at h2
+  simp only [I1, I2, Finset.mem_Icc] at h1 h2
+  omega
+
+theorem cardU (s : ℤ) : (U s).card = 3 * ((I1 s).card + (I2 s).card) := by
+  rw [U, Finset.card_union_of_disjoint, Finset.card_union_of_disjoint,
+    Finset.card_image_of_injective _ rot_inj, Finset.card_image_of_injective _ rot2_inj, cardP]
   · ring
   all_goals
     rw [Finset.disjoint_left]
     rintro ⟨x, y⟩ h1 h2
-    simp only [Finset.mem_union, mem_P0, mem_P1, mem_P2, mem_P3, mem_P4, mem_P5] at h1 h2
+    simp only [Finset.mem_union, mA, mB] at h1 h2
+    simp only [memP, I1, I2, Finset.mem_Icc, rot] at h1 h2
     omega
 
-theorem a_succ (n : ℕ) : a (n + 1) = 3 * ((I1 ((n : ℤ) + 2)).card + (I2 ((n : ℤ) + 2)).card) := by
-  have h : placed (n + 1) \ placed n = U ((n : ℤ) + 2) := by
-    ext c
-    rw [Finset.mem_sdiff, mem_placed, mem_placed, ← ring_iff _ (by omega)]
-    push_cast
-    have e : (n : ℤ) + 2 - 1 = (n : ℤ) + 1 := by ring
-    rw [e, show (n : ℤ) + 1 + 1 = (n : ℤ) + 2 by ring]
-  rw [a, h, card_U _ (by omega)]
+theorem setD (n : ℕ) : placed (n + 1) \ placed n = U ((n : ℤ) + 1 + 1) := by
+  ext c
+  rw [Finset.mem_sdiff, mem_placed, mem_placed]
+  push_cast
+  exact ring_iff _ (by omega) c
+
+theorem a_succ (n : ℕ) : a (n + 1) = 3 * ((I1 ((n : ℤ) + 1 + 1)).card + (I2 ((n : ℤ) + 1 + 1)).card) := by
+  rw [a, setD, cardU]
 
 theorem a_closed (n : ℕ) : a n = 3 * (2 * n / 3) + 3 := by
   cases n with
