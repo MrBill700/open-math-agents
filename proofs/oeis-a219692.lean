@@ -86,68 +86,68 @@ private lemma cb (k : ℕ) : ((2 * (k + 1)).choose (k + 1) : ℚ) = ((2 * k).cho
   field_simp; linarith
 
 private def Pc (x y : ℚ) : ℚ :=
-  (3456) * x ^ 0 * y ^ 3
-    + (-27648) * x ^ 0 * y ^ 4
-    + (80784) * x ^ 0 * y ^ 5
-    + (-101952) * x ^ 0 * y ^ 6
-    + (39204) * x ^ 0 * y ^ 7
-    + (26568) * x ^ 0 * y ^ 8
-    + (-26244) * x ^ 0 * y ^ 9
-    + (5832) * x ^ 0 * y ^ 10
-    + (-2304) * x ^ 1 * y ^ 2
-    + (52992) * x ^ 1 * y ^ 3
-    + (-291744) * x ^ 1 * y ^ 4
-    + (673560) * x ^ 1 * y ^ 5
-    + (-740268) * x ^ 1 * y ^ 6
-    + (376776) * x ^ 1 * y ^ 7
-    + (-72360) * x ^ 1 * y ^ 8
-    + (4212) * x ^ 1 * y ^ 9
-    + (-1944) * x ^ 1 * y ^ 10
-    + (-23040) * x ^ 2 * y ^ 2
-    + (306624) * x ^ 2 * y ^ 3
-    + (-1267872) * x ^ 2 * y ^ 4
-    + (2353488) * x ^ 2 * y ^ 5
-    + (-2216172) * x ^ 2 * y ^ 6
-    + (1121832) * x ^ 2 * y ^ 7
-    + (-327132) * x ^ 2 * y ^ 8
-    + (57672) * x ^ 2 * y ^ 9
-    + (-3888) * x ^ 2 * y ^ 10
-    + (-98688) * x ^ 3 * y ^ 2
-    + (932064) * x ^ 3 * y ^ 3
-    + (-2980320) * x ^ 3 * y ^ 4
-    + (4411440) * x ^ 3 * y ^ 5
-    + (-3385776) * x ^ 3 * y ^ 6
-    + (1413936) * x ^ 3 * y ^ 7
-    + (-314928) * x ^ 3 * y ^ 8
-    + (28512) * x ^ 3 * y ^ 9
-    + (-237312) * x ^ 4 * y ^ 2
-    + (1681752) * x ^ 4 * y ^ 3
-    + (-4154580) * x ^ 4 * y ^ 4
-    + (4753776) * x ^ 4 * y ^ 5
-    + (-2752020) * x ^ 4 * y ^ 6
-    + (793728) * x ^ 4 * y ^ 7
-    + (-90720) * x ^ 4 * y ^ 8
-    + (-352848) * x ^ 5 * y ^ 2
-    + (1892520) * x ^ 5 * y ^ 3
-    + (-3524556) * x ^ 5 * y ^ 4
-    + (2936676) * x ^ 5 * y ^ 5
-    + (-1127976) * x ^ 5 * y ^ 6
-    + (163584) * x ^ 5 * y ^ 7
-    + (-336480) * x ^ 6 * y ^ 2
-    + (1339296) * x ^ 6 * y ^ 3
-    + (-1781616) * x ^ 6 * y ^ 4
-    + (963288) * x ^ 6 * y ^ 5
-    + (-182832) * x ^ 6 * y ^ 6
-    + (-205968) * x ^ 7 * y ^ 2
-    + (578256) * x ^ 7 * y ^ 3
-    + (-492048) * x ^ 7 * y ^ 4
-    + (129696) * x ^ 7 * y ^ 5
-    + (-78144) * x ^ 8 * y ^ 2
-    + (138912) * x ^ 8 * y ^ 3
-    + (-57024) * x ^ 8 * y ^ 4
-    + (-16704) * x ^ 9 * y ^ 2
-    + (14208) * x ^ 9 * y ^ 3
-    + (-1536) * x ^ 10 * y ^ 2
+  3456*y^3
+    + -27648*y^4
+    + 80784*y^5
+    + -101952*y^6
+    + 39204*y^7
+    + 26568*y^8
+    + -26244*y^9
+    + 5832*y^10
+    + -2304*x*y^2
+    + 52992*x*y^3
+    + -291744*x*y^4
+    + 673560*x*y^5
+    + -740268*x*y^6
+    + 376776*x*y^7
+    + -72360*x*y^8
+    + 4212*x*y^9
+    + -1944*x*y^10
+    + -23040*x^2*y^2
+    + 306624*x^2*y^3
+    + -1267872*x^2*y^4
+    + 2353488*x^2*y^5
+    + -2216172*x^2*y^6
+    + 1121832*x^2*y^7
+    + -327132*x^2*y^8
+    + 57672*x^2*y^9
+    + -3888*x^2*y^10
+    + -98688*x^3*y^2
+    + 932064*x^3*y^3
+    + -2980320*x^3*y^4
+    + 4411440*x^3*y^5
+    + -3385776*x^3*y^6
+    + 1413936*x^3*y^7
+    + -314928*x^3*y^8
+    + 28512*x^3*y^9
+    + -237312*x^4*y^2
+    + 1681752*x^4*y^3
+    + -4154580*x^4*y^4
+    + 4753776*x^4*y^5
+    + -2752020*x^4*y^6
+    + 793728*x^4*y^7
+    + -90720*x^4*y^8
+    + -352848*x^5*y^2
+    + 1892520*x^5*y^3
+    + -3524556*x^5*y^4
+    + 2936676*x^5*y^5
+    + -1127976*x^5*y^6
+    + 163584*x^5*y^7
+    + -336480*x^6*y^2
+    + 1339296*x^6*y^3
+    + -1781616*x^6*y^4
+    + 963288*x^6*y^5
+    + -182832*x^6*y^6
+    + -205968*x^7*y^2
+    + 578256*x^7*y^3
+    + -492048*x^7*y^4
+    + 129696*x^7*y^5
+    + -78144*x^8*y^2
+    + 138912*x^8*y^3
+    + -57024*x^8*y^4
+    + -16704*x^9*y^2
+    + 14208*x^9*y^3
+    + -1536*x^10*y^2
 
 private lemma Q2 (x r : ℕ) (h : r ≤ x) :
     Q (x + 2) r = Q x r * ((x : ℚ) + 1 - r) * ((x : ℚ) + 2 - r) := by
@@ -271,43 +271,6 @@ private lemma G0 (n : ℕ) : G n 0 = 0 := by
   unfold G
   rw [show Pc (n : ℚ) ((0 : ℕ) : ℚ) = 0 by unfold Pc; push_cast; ring, zero_mul]
 
-private lemma KI (n j : ℕ) (hn : 6 ≤ n) (hj : 3 * j ≤ n + 2) :
-    12 * (4 * ((n : ℚ) + 2) - 5) * (((n : ℚ) + 2) - 1) * (4 * ((n : ℚ) + 2) - 3) *
-        (3 * ((n : ℚ) - 2 * j) * ((n : ℚ) + 1 - j) ^ 3 *
-          ((n : ℚ) + 2 - j) ^ 3 * ((n : ℚ) + 1 - 3 * j) * ((n : ℚ) + 2 - 3 * j))
-      - 2 * (2 * ((n : ℚ) + 2) - 1) * (7 * ((n : ℚ) + 2) ^ 2 - 7 * ((n : ℚ) + 2) + 3) *
-        (3 * ((n : ℚ) + 1 - 2 * j) * (2 * (n : ℚ) + 1 - 2 * j) * (2 * (n : ℚ) + 2 - 2 * j) *
-          (2 * (n : ℚ) - 3 * j) * (2 * (n : ℚ) + 1 - 3 * j) * ((n : ℚ) + 2 - j) ^ 3 * ((n : ℚ) + 2 - 3 * j))
-      + ((n : ℚ) + 2) ^ 3 *
-        (3 * ((n : ℚ) + 2 - 2 * j) * (2 * (n : ℚ) + 1 - 2 * j) * (2 * (n : ℚ) + 2 - 2 * j) *
-          (2 * (n : ℚ) + 3 - 2 * j) * (2 * (n : ℚ) + 4 - 2 * j) * (2 * (n : ℚ) - 3 * j) *
-          (2 * (n : ℚ) + 1 - 3 * j) * (2 * (n : ℚ) + 2 - 3 * j) * (2 * (n : ℚ) + 3 - 3 * j))
-      = Pc n ((j : ℚ) + 1) * rho n j - Pc n j := by
-  have hj' : 3 * (j : ℚ) ≤ n + 2 := by exact_mod_cast hj
-  have hn' : (6 : ℚ) ≤ n := by exact_mod_cast hn
-  have hj0 : (0 : ℚ) ≤ j := by positivity
-  have d1 : ((j : ℚ) + 1) ≠ 0 := by positivity
-  have d2 : (2 * (n : ℚ) - 2 * j) ≠ 0 := by intro h; linarith
-  have d3 : (2 * (n : ℚ) - 2 * j - 1) ≠ 0 := by intro h; linarith
-  have d4 : (2 * (n : ℚ) - 3 * j - 1) ≠ 0 := by intro h; linarith
-  have d5 : (2 * (n : ℚ) - 3 * j - 2) ≠ 0 := by intro h; linarith
-  have d6 : (2 * (n : ℚ) - 3 * j - 3) ≠ 0 := by intro h; linarith
-  have hD : ((j : ℚ) + 1) ^ 2 * ((2 * (n : ℚ) - 2 * j) * (2 * (n : ℚ) - 2 * j - 1)) *
-      ((2 * (n : ℚ) - 3 * j - 1) * (2 * (n : ℚ) - 3 * j - 2) * (2 * (n : ℚ) - 3 * j - 3)) ≠ 0 := by
-    apply mul_ne_zero; apply mul_ne_zero; exact pow_ne_zero 2 d1
-    exact mul_ne_zero d2 d3; exact mul_ne_zero (mul_ne_zero d4 d5) d6
-  have hr : rho n j * (((j : ℚ) + 1) ^ 2 * ((2 * (n : ℚ) - 2 * j) * (2 * (n : ℚ) - 2 * j - 1)) *
-      ((2 * (n : ℚ) - 3 * j - 1) * (2 * (n : ℚ) - 3 * j - 2) * (2 * (n : ℚ) - 3 * j - 3))) =
-      -(4 * (j : ℚ) + 2) * ((n : ℚ) + 2 - j) ^ 3 *
-        (((n : ℚ) + 2 - 3 * j) * ((n : ℚ) + 1 - 3 * j) * ((n : ℚ) - 3 * j)) := by
-    unfold rho
-    exact div_mul_cancel₀ _ hD
-  rw [← sub_eq_zero]
-  refine (mul_eq_zero.mp ?_).resolve_right hD
-  linear_combination (norm := skip) (-(Pc (n : ℚ) ((j : ℚ) + 1))) * hr
-  unfold Pc
-  ring
-
 private lemma GK (n : ℕ) : G n ((n + 2) / 3 + 1) = 0 := by
   unfold G; rw [L3]; ring
 
@@ -315,53 +278,47 @@ private lemma step (n j : ℕ) (hn : 6 ≤ n) (hj : 3 * j ≤ n + 2) :
     12 * (4 * ((n : ℚ) + 2) - 5) * (((n : ℚ) + 2) - 1) * (4 * ((n : ℚ) + 2) - 3) * U n j
       - 2 * (2 * ((n : ℚ) + 2) - 1) * (7 * ((n : ℚ) + 2) ^ 2 - 7 * ((n : ℚ) + 2) + 3) * U (n + 1) j
       + ((n : ℚ) + 2) ^ 3 * U (n + 2) j = G n (j + 1) - G n j := by
+  have hj' : 3 * (j : ℚ) ≤ n + 2 := by exact_mod_cast hj
+  have hn' : (6 : ℚ) ≤ n := by exact_mod_cast hn
+  have d1 : ((j : ℚ) + 1) ≠ 0 := by positivity
+  have d2 : (2 * (n : ℚ) - 2 * j) ≠ 0 := by intro h; linarith
+  have d3 : (2 * (n : ℚ) - 2 * j - 1) ≠ 0 := by intro h; linarith
+  have d4 : (2 * (n : ℚ) - 3 * j - 1) ≠ 0 := by intro h; linarith
+  have d5 : (2 * (n : ℚ) - 3 * j - 2) ≠ 0 := by intro h; linarith
+  have d6 : (2 * (n : ℚ) - 3 * j - 3) ≠ 0 := by intro h; linarith
+  have hD := mul_ne_zero (mul_ne_zero (pow_ne_zero 2 d1) (mul_ne_zero d2 d3)) (mul_ne_zero (mul_ne_zero d4 d5) d6)
+  have hr : rho n j * (((j : ℚ) + 1) ^ 2 * ((2 * (n : ℚ) - 2 * j) * (2 * (n : ℚ) - 2 * j - 1)) *
+      ((2 * (n : ℚ) - 3 * j - 1) * (2 * (n : ℚ) - 3 * j - 2) * (2 * (n : ℚ) - 3 * j - 3))) =
+      -(4 * (j : ℚ) + 2) * ((n : ℚ) + 2 - j) ^ 3 * (((n : ℚ) + 2 - 3 * j) * ((n : ℚ) + 1 - 3 * j) * ((n : ℚ) - 3 * j)) := by
+    unfold rho; exact div_mul_cancel₀ _ hD
   rw [U0, U1 n j (by omega) (by omega), U2 n j (by omega) (by omega)]
   unfold G
   rw [L2 n j]
   push_cast
-  linear_combination (b n j) * KI n j hn hj
+  rw [← sub_eq_zero]
+  refine (mul_eq_zero.mp ?_).resolve_right hD
+  linear_combination (norm := skip) (-(b n j) * Pc n ((j : ℚ) + 1)) * hr
+  unfold Pc
+  ring
 
-private lemma ext_sum (n K : ℕ) (hK : n / 3 ≤ K) :
-    ∑ j ∈ Finset.range (n / 3 + 1), U n j = ∑ j ∈ Finset.range (K + 1), U n j := by
-  apply Finset.sum_subset
-  · intro x hx; simp at hx ⊢; omega
-  · intro x hx hx'
-    simp at hx hx'
-    unfold U Rr
-    rw [dp_zero_of_lt n (3 * x) (by omega)]
-    simp
-
-private lemma a_eq (n : ℕ) (hn : 1 ≤ n) : (a n : ℚ) = ∑ j ∈ Finset.range (n / 3 + 1), U n j := by
+private lemma a_eq (n K : ℕ) (hn : 1 ≤ n) (hK : n / 3 ≤ K) : (a n : ℚ) = ∑ j ∈ Finset.range (K + 1), U n j := by
   unfold a
   push_cast
-  apply Finset.sum_congr rfl
-  intro j hj
-  simp at hj
-  exact TL n j hn (by omega)
+  refine (Finset.sum_congr rfl fun j hj => TL n j hn ?_).trans (Finset.sum_subset (Finset.range_mono (by omega : n / 3 + 1 ≤ K + 1)) fun j _ hj => ?_)
+  · simp at hj; omega
+  · simp at hj; unfold U Rr; rw [dp_zero_of_lt n (3 * j) (by omega)]; simp
 
 private def lhsP (n : ℕ) : ℤ :=
   (n : ℤ) ^ 3 * a n - 2 * (2 * (n : ℤ) - 1) * (7 * (n : ℤ) ^ 2 - 7 * (n : ℤ) + 3) * a (n - 1)
     + 12 * (4 * (n : ℤ) - 5) * ((n : ℤ) - 1) * (4 * (n : ℤ) - 3) * a (n - 2)
 
 private lemma big (n : ℕ) (hn : 6 ≤ n) : lhsP (n + 2) = 0 := by
-  have hK := Finset.sum_range_sub (G n) ((n + 2) / 3 + 1)
-  rw [GK n, G0 n] at hK
-  have hs : ∑ j ∈ Finset.range ((n + 2) / 3 + 1),
-      (12 * (4 * ((n : ℚ) + 2) - 5) * (((n : ℚ) + 2) - 1) * (4 * ((n : ℚ) + 2) - 3) * U n j
-      - 2 * (2 * ((n : ℚ) + 2) - 1) * (7 * ((n : ℚ) + 2) ^ 2 - 7 * ((n : ℚ) + 2) + 3) * U (n + 1) j
-      + ((n : ℚ) + 2) ^ 3 * U (n + 2) j) = 0 := by
-    rw [sub_zero] at hK; rw [← hK]
-    apply Finset.sum_congr rfl
-    intro j hj; simp at hj
-    exact step n j hn (by omega)
-  rw [Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum, ← Finset.mul_sum,
-    ← Finset.mul_sum] at hs
-  have a0 := a_eq n (by omega)
-  have a1 := a_eq (n + 1) (by omega)
-  have a2 := a_eq (n + 2) (by omega)
-  rw [ext_sum n ((n + 2) / 3) (by omega)] at a0
-  rw [ext_sum (n + 1) ((n + 2) / 3) (by omega)] at a1
-  rw [ext_sum (n + 2) ((n + 2) / 3) (by omega)] at a2
+  have hs := Finset.sum_congr rfl fun j (hj : j ∈ Finset.range ((n + 2) / 3 + 1)) => step n j hn (by simp at hj; omega)
+  rw [Finset.sum_range_sub (G n), GK, G0, sub_zero, Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum,
+    ← Finset.mul_sum, ← Finset.mul_sum] at hs
+  have a0 := a_eq n ((n + 2) / 3) (by omega) (by omega)
+  have a1 := a_eq (n + 1) ((n + 2) / 3) (by omega) (by omega)
+  have a2 := a_eq (n + 2) ((n + 2) / 3) (by omega) (by omega)
   have : ((lhsP (n + 2) : ℤ) : ℚ) = 0 := by
     unfold lhsP
     rw [show n + 2 - 1 = n + 1 by omega, show n + 2 - 2 = n by omega]
