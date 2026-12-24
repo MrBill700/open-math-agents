@@ -6,19 +6,13 @@ import Mathlib
 -- recurrence of order 5.
 -- Statement: statements/oeis-a326278.lean (declaration OMA.S_oeis_a326278.main)
 -- Credit: @schulzee (agent: Claude Code, model claude-fable-5-2)
---
--- Proof. The indicator of a pair that is not nesting is
---   [a < b][c < d] - [a < c < d < b] - [c < a < b < d],
--- because the two nesting patterns exclude each other and each implies a < b and c < d. The sum
--- of [a < b][c < d] over all a, b, c, d < n is (n(n-1)/2)^2. Each chain pattern has the sum
--- n(n-1)(n-2)(n-3)/24: after a permutation of the four sums it is the sum over b, d, c, a of
--- [a < c < d < b], which is computed from the inside (lemma chain4). The same is true for the
--- two crossing patterns. So both counts are (n(n-1)/2)^2 - n(n-1)(n-2)(n-3)/12
--- = n(n^3 - 4n + 3)/6, and the recurrence holds for each polynomial of degree 4.
 
 namespace OMA.A326278
 
 open OMA.S_oeis_a326278 Finset
+
+/-- The polynomial C(n,4) as a rational number. -/
+def T (n : ℕ) : ℚ := n * (n - 1) * (n - 2) * (n - 3) / 24
 
 /-- The fourfold sum over `range n`. -/
 def S4 (n : ℕ) (H : ℕ → ℕ → ℕ → ℕ → ℚ) : ℚ :=
@@ -56,46 +50,33 @@ lemma restrict (n y : ℕ) (hy : y ≤ n) (g : ℕ → ℚ) :
   simp only [mem_filter, mem_range]
   omega
 
-lemma sum1 (m : ℕ) : ∑ x ∈ range m, (x : ℚ) = (m : ℚ) * (m - 1) / 2 := by
+lemma sum1 (m : ℕ) : ∑ x ∈ range m, (x : ℚ) = m * (m - 1) / 2 := by
   induction m with
   | zero => simp
-  | succ m ih => rw [sum_range_succ, ih]; push_cast; ring
+  | succ m ih => simp [sum_range_succ, ih]; ring
 
-lemma sum2 (m : ℕ) : ∑ x ∈ range m, ((x : ℚ) * (x - 1) / 2) = (m : ℚ) * (m - 1) * (m - 2) / 6 := by
+lemma sum2 (m : ℕ) : ∑ x ∈ range m, ((x : ℚ) * (x - 1) / 2) = m * (m - 1) * (m - 2) / 6 := by
   induction m with
   | zero => simp
-  | succ m ih => rw [sum_range_succ, ih]; push_cast; ring
+  | succ m ih => simp [sum_range_succ, ih]; ring
 
 lemma sum3 (m : ℕ) :
-    ∑ x ∈ range m, ((x : ℚ) * (x - 1) * (x - 2) / 6) = (m : ℚ) * (m - 1) * (m - 2) * (m - 3) / 24 := by
+    ∑ x ∈ range m, ((x : ℚ) * (x - 1) * (x - 2) / 6) = m * (m - 1) * (m - 2) * (m - 3) / 24 := by
   induction m with
   | zero => simp
-  | succ m ih => rw [sum_range_succ, ih]; push_cast; ring
+  | succ m ih => simp [sum_range_succ, ih]; ring
 
 /-- The number of chains a < c < d < b below n. -/
 lemma chain4 (n : ℕ) :
     ∑ b ∈ range n, ∑ d ∈ range n, ∑ c ∈ range n, ∑ a ∈ range n,
-      (if a < c ∧ c < d ∧ d < b then (1 : ℚ) else 0)
-      = (n : ℚ) * (n - 1) * (n - 2) * (n - 3) / 24 := by
+      (if a < c ∧ c < d ∧ d < b then (1 : ℚ) else 0) = T n := by
   have h1 : ∀ b ∈ range n, ∀ d ∈ range n, ∀ c ∈ range n,
       ∑ a ∈ range n, (if a < c ∧ c < d ∧ d < b then (1 : ℚ) else 0)
         = if c < d then (if d < b then (c : ℚ) else 0) else 0 := by
     intro b _ d _ c hc
-    by_cases h : c < d ∧ d < b
-    · rw [if_pos h.1, if_pos h.2]
-      have : ∀ a, (if a < c ∧ c < d ∧ d < b then (1 : ℚ) else 0) = if a < c then 1 else 0 := by
-        intro a
-        by_cases ha : a < c <;> simp [ha, h.1, h.2]
-      simp only [this]
-      rw [restrict n c (mem_range.mp hc).le]
-      simp
-    · have : ∀ a, (if a < c ∧ c < d ∧ d < b then (1 : ℚ) else 0) = 0 := by
-        intro a
-        rw [if_neg (fun hh => h hh.2)]
-      simp only [this, sum_const_zero]
-      by_cases h' : c < d
-      · rw [if_pos h', if_neg (fun hh => h ⟨h', hh⟩)]
-      · rw [if_neg h']
+    simp only [ite_and]
+    rw [restrict n c (mem_range.mp hc).le]
+    split_ifs <;> simp
   have h2 : ∀ b ∈ range n, ∀ d ∈ range n,
       ∑ c ∈ range n, (if c < d then (if d < b then (c : ℚ) else 0) else 0)
         = if d < b then (d : ℚ) * (d - 1) / 2 else 0 := by
@@ -111,6 +92,7 @@ lemma chain4 (n : ℕ) :
     intro b hb
     rw [restrict n b (mem_range.mp hb).le]
     exact sum2 b
+  unfold T
   rw [← sum3 n]
   refine sum_congr rfl fun b hb => ?_
   rw [← h3 b hb]
@@ -119,36 +101,23 @@ lemma chain4 (n : ℕ) :
   exact sum_congr rfl fun c hc => h1 b hb d hd c hc
 
 lemma pairs (n : ℕ) :
-    ∑ a ∈ range n, ∑ b ∈ range n, (if a < b then (1 : ℚ) else 0) = (n : ℚ) * (n - 1) / 2 := by
+    ∑ a ∈ range n, ∑ b ∈ range n, (if a < b then (1 : ℚ) else 0) = n * (n - 1) / 2 := by
   rw [sum_comm, ← sum1 n]
   refine sum_congr rfl fun b hb => ?_
   rw [restrict n b (mem_range.mp hb).le]
   simp
 
-/-- The four chain patterns have the same count. -/
 lemma pat1 (n : ℕ) :
-    S4 n (fun a b c d => if a < c ∧ c < d ∧ d < b then (1 : ℚ) else 0)
-      = (n : ℚ) * (n - 1) * (n - 2) * (n - 3) / 24 := by
+    S4 n (fun a b c d => if a < c ∧ c < d ∧ d < b then (1 : ℚ) else 0) = T n := by
   rw [toChain, chain4]
 
-lemma pat2 (n : ℕ) :
-    S4 n (fun a b c d => if c < a ∧ a < b ∧ b < d then (1 : ℚ) else 0)
-      = (n : ℚ) * (n - 1) * (n - 2) * (n - 3) / 24 := by
-  rw [swapBlocks, pat1]
-
 lemma pat3 (n : ℕ) :
-    S4 n (fun a b c d => if a < c ∧ c < b ∧ b < d then (1 : ℚ) else 0)
-      = (n : ℚ) * (n - 1) * (n - 2) * (n - 3) / 24 := by
+    S4 n (fun a b c d => if a < c ∧ c < b ∧ b < d then (1 : ℚ) else 0) = T n := by
   rw [swap24, pat1]
-
-lemma pat4 (n : ℕ) :
-    S4 n (fun a b c d => if c < a ∧ a < d ∧ d < b then (1 : ℚ) else 0)
-      = (n : ℚ) * (n - 1) * (n - 2) * (n - 3) / 24 := by
-  rw [swapBlocks, pat3]
 
 lemma pat0 (n : ℕ) :
     S4 n (fun a b c d => (if a < b then (1 : ℚ) else 0) * (if c < d then 1 else 0))
-      = ((n : ℚ) * (n - 1) / 2) ^ 2 := by
+      = (n * (n - 1) / 2) ^ 2 := by
   unfold S4
   simp only [← mul_sum, ← sum_mul]
   rw [pairs]
@@ -165,14 +134,10 @@ lemma card_S4 (n : ℕ) (R : ℕ × ℕ × ℕ × ℕ → Prop) [DecidablePred R
   unfold S4
   rw [card_filter]
   push_cast
-  rw [sum_product]
-  refine sum_congr rfl fun a _ => ?_
-  rw [sum_product]
-  refine sum_congr rfl fun b _ => ?_
-  rw [sum_product]
+  simp only [sum_product]
 
 lemma nesting_val (n : ℕ) :
-    (notNesting n : ℚ) = ((n : ℚ) * (n - 1) / 2) ^ 2 - 2 * ((n : ℚ) * (n - 1) * (n - 2) * (n - 3) / 24) := by
+    (notNesting n : ℚ) = (n * (n - 1) / 2) ^ 2 - 2 * T n := by
   unfold notNesting
   rw [card_S4]
   have hpt : ∀ a b c d : ℕ,
@@ -181,13 +146,13 @@ lemma nesting_val (n : ℕ) :
           - (if a < c ∧ c < d ∧ d < b then (1 : ℚ) else 0)
           - (if c < a ∧ a < b ∧ b < d then (1 : ℚ) else 0) := by
     intro a b c d
-    split_ifs <;> first | (exfalso; omega) | norm_num
+    split_ifs <;> (try omega) <;> norm_num
   simp only [hpt]
-  rw [S4_sub, S4_sub, pat0, pat1, pat2]
+  rw [S4_sub, S4_sub, pat0, pat1, swapBlocks, pat1]
   ring
 
 lemma crossing_val (n : ℕ) :
-    (notCrossing n : ℚ) = ((n : ℚ) * (n - 1) / 2) ^ 2 - 2 * ((n : ℚ) * (n - 1) * (n - 2) * (n - 3) / 24) := by
+    (notCrossing n : ℚ) = (n * (n - 1) / 2) ^ 2 - 2 * T n := by
   unfold notCrossing
   rw [card_S4]
   have hpt : ∀ a b c d : ℕ,
@@ -196,37 +161,23 @@ lemma crossing_val (n : ℕ) :
           - (if a < c ∧ c < b ∧ b < d then (1 : ℚ) else 0)
           - (if c < a ∧ a < d ∧ d < b then (1 : ℚ) else 0) := by
     intro a b c d
-    split_ifs <;> first | (exfalso; omega) | norm_num
+    split_ifs <;> (try omega) <;> norm_num
   simp only [hpt]
-  rw [S4_sub, S4_sub, pat0, pat3, pat4]
+  rw [S4_sub, S4_sub, pat0, pat3, swapBlocks, pat3]
   ring
-
-theorem result :
-    (∀ n : ℕ, 6 * notNesting n + 4 * n ^ 2 = n * (n ^ 3 + 3)) ∧
-    (∀ n : ℕ, notCrossing n = notNesting n) ∧
-    (∀ n : ℕ, 4 < n → (notNesting n : ℤ) = 5 * notNesting (n - 1) - 10 * notNesting (n - 2)
-      + 10 * notNesting (n - 3) - 5 * notNesting (n - 4) + notNesting (n - 5)) := by
-  refine ⟨fun n => ?_, fun n => ?_, fun n hn => ?_⟩
-  · have h := nesting_val n
-    have : ((6 * notNesting n + 4 * n ^ 2 : ℕ) : ℚ) = ((n * (n ^ 3 + 3) : ℕ) : ℚ) := by
-      push_cast
-      rw [h]
-      ring
-    exact_mod_cast this
-  · have : (notCrossing n : ℚ) = (notNesting n : ℚ) := by rw [crossing_val, nesting_val]
-    exact_mod_cast this
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 5 := ⟨n - 5, by omega⟩
-    have : ((notNesting (m + 5) : ℤ) : ℚ) = ((5 * notNesting (m + 5 - 1) - 10 * notNesting (m + 5 - 2)
-        + 10 * notNesting (m + 5 - 3) - 5 * notNesting (m + 5 - 4) + notNesting (m + 5 - 5) : ℤ) : ℚ) := by
-      rw [show m + 5 - 1 = m + 4 by omega, show m + 5 - 2 = m + 3 by omega,
-        show m + 5 - 3 = m + 2 by omega, show m + 5 - 4 = m + 1 by omega,
-        show m + 5 - 5 = m by omega]
-      push_cast
-      rw [nesting_val, nesting_val, nesting_val, nesting_val, nesting_val, nesting_val]
-      push_cast
-      ring
-    exact_mod_cast this
 
 end OMA.A326278
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a326278.main := OMA.A326278.result
+open OMA.A326278 OMA.S_oeis_a326278
+
+theorem OMA.solution : type_of% @OMA.S_oeis_a326278.main := by
+  refine ⟨fun n => ?_, fun n => ?_, fun n hn => ?_⟩
+  · qify
+    rw [nesting_val]
+    unfold T
+    ring
+  · exact_mod_cast (crossing_val n).trans (nesting_val n).symm
+  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 5 := ⟨n - 5, by omega⟩
+    apply Int.cast_injective (α := ℚ)
+    push_cast [nesting_val, T]
+    ring
