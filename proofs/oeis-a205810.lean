@@ -16,58 +16,22 @@ private lemma aeval_eq_eval_map (q : ℚ) (P : Polynomial ℤ) :
   rw [eval_map, aeval_def]
   rfl
 
-/-- Degree bound: `(chebT2 n).coeff j = 0` for `j > n`, i.e., `natDegree ≤ n`. -/
-private lemma chebT2_coeff_eq_zero_of_lt : ∀ n j : ℕ, n < j → (chebT2 n).coeff j = 0 := by
-  intro n
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    intro j hj
-    match n with
-    | 0 =>
-      rw [chebT2, show (2 : Polynomial ℤ) = Polynomial.C 2 by rfl, coeff_C, if_neg (by omega)]
-    | 1 =>
-      rw [chebT2, coeff_X, if_neg (by omega)]
-    | m + 2 =>
-      rw [chebT2, coeff_sub]
-      cases j with
-      | zero => omega
-      | succ j' =>
-        rw [coeff_X_mul, ih (m + 1) (by omega) j' (by omega),
-            ih m (by omega) (j' + 1) (by omega), sub_zero]
+private lemma chebDeg : ∀ n : ℕ, (chebT2 n).natDegree ≤ n ∧ (chebT2 (n + 1)).natDegree ≤ n + 1
+  | 0 => ⟨by simp [chebT2], by simp [chebT2]⟩
+  | n + 1 => ⟨(chebDeg n).2, by
+      rw [chebT2]
+      exact (natDegree_sub_le _ _).trans (max_le
+        ((natDegree_mul_le_of_le natDegree_X_le (chebDeg n).2).trans (by omega))
+        ((chebDeg n).1.trans (by omega)))⟩
 
-private lemma chebT2_natDegree_le (n : ℕ) : (chebT2 n).natDegree ≤ n :=
-  natDegree_le_iff_coeff_eq_zero.mpr (fun j hj => chebT2_coeff_eq_zero_of_lt n j hj)
-
-/-- Degree bound for `rowPolyA205810 n`: all coefficients at `k > 2 * n` vanish. -/
-private lemma rowPoly_coeff_eq_zero_of_gt (n k : ℕ) (hk : 2 * n < k) :
-    (rowPolyA205810 n).coeff k = 0 := by
+private lemma rowPolyDeg (n : ℕ) : (rowPolyA205810 n).natDegree ≤ 2 * n := by
   unfold rowPolyA205810
-  rw [finsetSum_coeff]
-  apply sum_eq_zero
-  intro j hj
-  rw [mem_range] at hj
-  have hdeg : (Polynomial.C ((chebT2 n).coeff j) * Polynomial.X ^ (n - j) *
-      (1 + Polynomial.X + Polynomial.X ^ 2) ^ j).natDegree ≤ 2 * n := by
-    have h1 : (1 + Polynomial.X + Polynomial.X ^ 2 : Polynomial ℤ).natDegree ≤ 2 := by
-      compute_degree!
-    have h2 : ((1 + Polynomial.X + Polynomial.X ^ 2 : Polynomial ℤ) ^ j).natDegree ≤ 2 * j := by
-      calc ((1 + Polynomial.X + Polynomial.X ^ 2 : Polynomial ℤ) ^ j).natDegree
-          ≤ j * (1 + Polynomial.X + Polynomial.X ^ 2 : Polynomial ℤ).natDegree := natDegree_pow_le
-        _ ≤ j * 2 := Nat.mul_le_mul_left j h1
-        _ = 2 * j := by ring
-    have h3 : (Polynomial.C ((chebT2 n).coeff j) * Polynomial.X ^ (n - j)).natDegree ≤ n - j := by
-      calc (Polynomial.C ((chebT2 n).coeff j) * Polynomial.X ^ (n - j)).natDegree
-          ≤ (Polynomial.C ((chebT2 n).coeff j)).natDegree + (Polynomial.X ^ (n - j) : Polynomial ℤ).natDegree :=
-            natDegree_mul_le
-        _ ≤ 0 + (n - j) := by simp
-        _ = n - j := by omega
-    calc (Polynomial.C ((chebT2 n).coeff j) * Polynomial.X ^ (n - j) *
-            (1 + Polynomial.X + Polynomial.X ^ 2) ^ j).natDegree
-        ≤ (Polynomial.C ((chebT2 n).coeff j) * Polynomial.X ^ (n - j)).natDegree +
-            ((1 + Polynomial.X + Polynomial.X ^ 2) ^ j).natDegree := natDegree_mul_le
-      _ ≤ (n - j) + 2 * j := Nat.add_le_add h3 h2
-      _ ≤ 2 * n := by omega
-  exact coeff_eq_zero_of_natDegree_lt (by omega)
+  refine natDegree_sum_le_of_forall_le _ _ fun j hj => ?_
+  have h2 : (1 + Polynomial.X + Polynomial.X ^ 2 : Polynomial ℤ).natDegree ≤ 2 := by
+    compute_degree!
+  have hj' := mem_range.mp hj
+  exact (natDegree_mul_le_of_le (natDegree_mul_le_of_le (natDegree_C _).le
+    (natDegree_X_pow_le _)) (natDegree_pow_le_of_le j h2)).trans (by omega)
 
 /-- Evaluation of `chebT2 k` at `q + q⁻¹` in `ℚ` (`q ≠ 0`) equals `q^k + (q⁻¹)^k`. -/
 private lemma aeval_chebT2 (q : ℚ) (hq : q ≠ 0) :
@@ -100,7 +64,7 @@ private lemma aeval_rowPoly (n : ℕ) (q : ℚ) (hq : q ≠ 0) :
     aeval q (rowPolyA205810 n) = q ^ n * aeval (1 + q + q⁻¹) (chebT2 n) := by
   have hsum : aeval (1 + q + q⁻¹) (chebT2 n) =
       ∑ j ∈ range (n + 1), ((chebT2 n).coeff j : ℚ) * (1 + q + q⁻¹) ^ j := by
-    rw [aeval_eq_sum_range' (Nat.lt_succ_of_le (chebT2_natDegree_le n))]
+    rw [aeval_eq_sum_range' (Nat.lt_succ_of_le (chebDeg n).1)]
     simp [Algebra.smul_def]
   rw [hsum, mul_sum]
   unfold rowPolyA205810
@@ -116,37 +80,19 @@ private lemma aeval_rowPoly (n : ℕ) (q : ℚ) (hq : q ≠ 0) :
   have hqj : q ^ j ≠ 0 := pow_ne_zero j hq
   field_simp
 
-/-- Two integer polynomials with identical `aeval` on all `m : ℕ` (`m ≥ 1`) are equal. -/
-private lemma poly_eq_of_aeval_nat_eq (P Q : Polynomial ℤ)
-    (h : ∀ m : ℕ, 1 ≤ m → aeval (m : ℚ) P = aeval (m : ℚ) Q) :
-    P = Q := by
-  set D : Polynomial ℤ := P - Q
-  have hDq : D.map (Int.castRingHom ℚ) = 0 := by
-    by_contra hne
-    have hfin : ((D.map (Int.castRingHom ℚ)).roots.toFinset : Set ℚ).Finite := finite_toSet _
-    have hinj : Function.Injective (fun m : ℕ => ((m + 1 : ℕ) : ℚ)) := by
-      intro a b hab
-      dsimp only at hab
-      have h1 : a + 1 = b + 1 := by exact_mod_cast hab
-      omega
-    have hinf : Set.Infinite {x : ℚ | (D.map (Int.castRingHom ℚ)).IsRoot x} := by
-      refine Set.Infinite.mono ?_ (Set.infinite_range_of_injective hinj)
-      rintro x ⟨m, rfl⟩
-      change eval ((m + 1 : ℕ) : ℚ) (D.map (Int.castRingHom ℚ)) = 0
-      rw [aeval_eq_eval_map]
-      simp only [D, map_sub, h (m + 1) (by omega), sub_self]
-    have hsub_roots : {x : ℚ | (D.map (Int.castRingHom ℚ)).IsRoot x} ⊆
-        ((D.map (Int.castRingHom ℚ)).roots.toFinset : Set ℚ) := by
-      intro x hx
-      simp only [mem_coe, Multiset.mem_toFinset, mem_roots hne]
-      exact hx
-    exact hinf (hfin.subset hsub_roots)
-  have hD0 : D = 0 := by
-    ext k
-    have hk := congrArg (fun R => R.coeff k) hDq
-    simp only [coeff_map, coeff_zero, eq_intCast, Int.cast_eq_zero] at hk
-    exact hk
-  exact sub_eq_zero.mp hD0
+/-- Two integer polynomials agreeing on a sequence of points `g m` tending to infinity are equal. -/
+private lemma uniq (P Q : Polynomial ℤ) (g : ℕ → ℚ) (hg : ∀ m : ℕ, (m : ℚ) ≤ g m)
+    (h : ∀ m : ℕ, 1 ≤ m → aeval (g m) P = aeval (g m) Q) : P = Q := by
+  refine Polynomial.map_injective (Int.castRingHom ℚ) Int.cast_injective ?_
+  refine eq_of_infinite_eval_eq _ _ (Set.infinite_of_not_bddAbove ?_)
+  rintro ⟨B, hB⟩
+  obtain ⟨m, hm⟩ := exists_nat_gt B
+  have hmem : g (m + 1) ∈ {x : ℚ | eval x (P.map (Int.castRingHom ℚ)) = eval x (Q.map (Int.castRingHom ℚ))} := by
+    simp only [Set.mem_setOf_eq, aeval_eq_eval_map, h (m + 1) (by omega)]
+  have h1 := hB hmem
+  have h2 := hg (m + 1)
+  push_cast at h2
+  linarith
 
 /-- Palindromicity of `rowPolyA205810 n`: `a205810 n (2 * n - k) = a205810 n k` for `k ≤ 2 * n`. -/
 private lemma a205810_symm (n k : ℕ) (hk : k ≤ 2 * n) :
@@ -155,7 +101,7 @@ private lemma a205810_symm (n k : ℕ) (hk : k ≤ 2 * n) :
   set Q : Polynomial ℤ :=
     ∑ j ∈ range (2 * n + 1), Polynomial.C (P.coeff (2 * n - j)) * Polynomial.X ^ j
   have hPQ : P = Q := by
-    apply poly_eq_of_aeval_nat_eq
+    refine uniq _ _ Nat.cast (fun _ => le_rfl) ?_
     intro m hm
     have hm0 : (m : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
     have hP : aeval (m : ℚ) P =
@@ -166,9 +112,7 @@ private lemma a205810_symm (n k : ℕ) (hk : k ≤ 2 * n) :
       field_simp
     have hP_inv : aeval ((m : ℚ)⁻¹) P =
         ∑ j ∈ range (2 * n + 1), (P.coeff j : ℚ) * ((m : ℚ)⁻¹) ^ j := by
-      have hdeg : P.natDegree ≤ 2 * n :=
-        natDegree_le_iff_coeff_eq_zero.mpr (fun j hj => rowPoly_coeff_eq_zero_of_gt n j hj)
-      rw [aeval_eq_sum_range' (Nat.lt_succ_of_le hdeg)]
+      rw [aeval_eq_sum_range' (Nat.lt_succ_of_le (show P.natDegree ≤ 2 * n from rowPolyDeg n))]
       simp [Algebra.smul_def]
     rw [hP, hP_inv, mul_sum]
     simp only [Q, map_sum, map_mul, map_pow, aeval_C_int, aeval_X]
@@ -192,68 +136,14 @@ private lemma a205810_symm (n k : ℕ) (hk : k ≤ 2 * n) :
   · intro j _ hne; simp [hne.symm]
   · intro hnot; exact absurd (mem_range.mpr (by omega)) hnot
 
-/-- Two integer polynomials with identical `aeval` at `m + m⁻¹` for all `m ≥ 1` are equal. -/
-private lemma poly_eq_of_aeval_add_inv_eq (P Q : Polynomial ℤ)
-    (h : ∀ m : ℕ, 1 ≤ m →
-      aeval ((m : ℚ) + (m : ℚ)⁻¹) P = aeval ((m : ℚ) + (m : ℚ)⁻¹) Q) :
-    P = Q := by
-  set D : Polynomial ℤ := P - Q
-  have hDq : D.map (Int.castRingHom ℚ) = 0 := by
-    by_contra hne
-    have hfin : ((D.map (Int.castRingHom ℚ)).roots.toFinset : Set ℚ).Finite := finite_toSet _
-    have hinj : Function.Injective (fun m : ℕ => ((m + 1 : ℕ) : ℚ) + ((m + 1 : ℕ) : ℚ)⁻¹) := by
-      intro a b hab
-      dsimp only at hab
-      have ha : (1 : ℚ) ≤ ((a + 1 : ℕ) : ℚ) := by exact_mod_cast (show 1 ≤ a + 1 by omega)
-      have hb : (1 : ℚ) ≤ ((b + 1 : ℕ) : ℚ) := by exact_mod_cast (show 1 ≤ b + 1 by omega)
-      have ha0 : ((a + 1 : ℕ) : ℚ) ≠ 0 := by linarith
-      have hb0 : ((b + 1 : ℕ) : ℚ) ≠ 0 := by linarith
-      have hprod : (((a + 1 : ℕ) : ℚ) - ((b + 1 : ℕ) : ℚ)) *
-          (((a + 1 : ℕ) : ℚ) * ((b + 1 : ℕ) : ℚ) - 1) = 0 := by
-        have h1 : (((a + 1 : ℕ) : ℚ) + ((a + 1 : ℕ) : ℚ)⁻¹ -
-            (((b + 1 : ℕ) : ℚ) + ((b + 1 : ℕ) : ℚ)⁻¹)) *
-            (((a + 1 : ℕ) : ℚ) * ((b + 1 : ℕ) : ℚ)) = 0 := by rw [hab, sub_self, zero_mul]
-        have h2 : (((a + 1 : ℕ) : ℚ) + ((a + 1 : ℕ) : ℚ)⁻¹ -
-            (((b + 1 : ℕ) : ℚ) + ((b + 1 : ℕ) : ℚ)⁻¹)) *
-            (((a + 1 : ℕ) : ℚ) * ((b + 1 : ℕ) : ℚ)) =
-            (((a + 1 : ℕ) : ℚ) - ((b + 1 : ℕ) : ℚ)) *
-            (((a + 1 : ℕ) : ℚ) * ((b + 1 : ℕ) : ℚ) - 1) := by field_simp; ring
-        linarith
-      rcases mul_eq_zero.mp hprod with hdiff | hmul1
-      · have heq : ((a + 1 : ℕ) : ℚ) = ((b + 1 : ℕ) : ℚ) := sub_eq_zero.mp hdiff
-        have hnat : a + 1 = b + 1 := by exact_mod_cast heq
-        omega
-      · have h1 : ((a + 1 : ℕ) : ℚ) * ((b + 1 : ℕ) : ℚ) = 1 := sub_eq_zero.mp hmul1
-        have hnat : (a + 1) * (b + 1) = 1 := by exact_mod_cast h1
-        have ha1 : a + 1 = 1 := Nat.eq_one_of_mul_eq_one_right hnat
-        have hb1 : b + 1 = 1 := Nat.eq_one_of_mul_eq_one_left hnat
-        omega
-    have hinf : Set.Infinite {x : ℚ | (D.map (Int.castRingHom ℚ)).IsRoot x} := by
-      refine Set.Infinite.mono ?_ (Set.infinite_range_of_injective hinj)
-      rintro x ⟨m, rfl⟩
-      change eval (((m + 1 : ℕ) : ℚ) + ((m + 1 : ℕ) : ℚ)⁻¹) (D.map (Int.castRingHom ℚ)) = 0
-      rw [aeval_eq_eval_map]
-      simp only [D, map_sub, h (m + 1) (by omega), sub_self]
-    have hsub_roots : {x : ℚ | (D.map (Int.castRingHom ℚ)).IsRoot x} ⊆
-        ((D.map (Int.castRingHom ℚ)).roots.toFinset : Set ℚ) := by
-      intro x hx
-      simp only [mem_coe, Multiset.mem_toFinset, mem_roots hne]
-      exact hx
-    exact hinf (hfin.subset hsub_roots)
-  have hD0 : D = 0 := by
-    ext k
-    have hk := congrArg (fun R => R.coeff k) hDq
-    simp only [coeff_map, coeff_zero, eq_intCast, Int.cast_eq_zero] at hk
-    exact hk
-  exact sub_eq_zero.mp hD0
-
 private lemma prove_main :
     ∀ n : ℕ, 1 ≤ n →
       (chebT2 n).comp (Polynomial.X + 1) =
         (∑ k ∈ range (n + 1), Polynomial.C (a205810 n (n - k)) * chebT2 k) -
           Polynomial.C (a205810 n n) := by
   intro n _
-  apply poly_eq_of_aeval_add_inv_eq
+  refine uniq _ _ (fun m : ℕ => (m : ℚ) + (m : ℚ)⁻¹)
+    (fun m => le_add_of_nonneg_right (inv_nonneg.2 (Nat.cast_nonneg _))) ?_
   intro m hm
   set q : ℚ := (m : ℚ)
   have hq : q ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
@@ -265,9 +155,7 @@ private lemma prove_main :
     field_simp
   have hRpoly : aeval q (rowPolyA205810 n) =
       ∑ j ∈ range (2 * n + 1), (a205810 n j : ℚ) * q ^ j := by
-    have hdeg : (rowPolyA205810 n).natDegree ≤ 2 * n :=
-      natDegree_le_iff_coeff_eq_zero.mpr (fun j hj => rowPoly_coeff_eq_zero_of_gt n j hj)
-    rw [aeval_eq_sum_range' (Nat.lt_succ_of_le hdeg)]
+    rw [aeval_eq_sum_range' (Nat.lt_succ_of_le (rowPolyDeg n))]
     simp [a205810, Algebra.smul_def]
   have hsplit : (q ^ n)⁻¹ * (∑ j ∈ range (2 * n + 1), (a205810 n j : ℚ) * q ^ j) =
       (a205810 n n : ℚ) +
