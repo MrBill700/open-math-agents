@@ -28,18 +28,13 @@ private lemma egf_injective {f g : ℕ → ℤ} (h : egf f = egf g) : f = g := b
   ext n
   have hn := congr_arg (coeff n) h
   simp only [egf, coeff_mk] at hn
-  have hfac : (Nat.factorial n : ℚ) ≠ 0 := by positivity
-  have hq : (f n : ℚ) = (g n : ℚ) := (div_left_inj' hfac).mp hn
-  exact_mod_cast hq
+  exact_mod_cast (div_left_inj' (by positivity)).mp hn
 
 private lemma egf_deriv (f : ℕ → ℤ) :
     derivative ℚ (egf f) = egf (fun n => f (n + 1)) := by
   ext n
-  rw [coeff_derivative, egf, coeff_mk, egf, coeff_mk]
-  rw [Nat.factorial_succ]
+  rw [coeff_derivative, egf, coeff_mk, egf, coeff_mk, Nat.factorial_succ]
   push_cast
-  have h1 : (n : ℚ) + 1 ≠ 0 := by positivity
-  have h2 : (Nat.factorial n : ℚ) ≠ 0 := by positivity
   field_simp
 
 private lemma egf_mul (f g : ℕ → ℤ) : egf f * egf g = egf (hmul f g) := by
@@ -51,13 +46,9 @@ private lemma egf_mul (f g : ℕ → ℤ) : egf f * egf g = egf (hmul f g) := by
     (fun i j => coeff i (egf f) * coeff j (egf g)) n]
   simp only [egf, hmul, coeff_mk, Int.cast_sum, Finset.sum_div]
   refine Finset.sum_congr rfl fun j hj => ?_
-  have hjn : j ≤ n := Nat.lt_succ_iff.mp (Finset.mem_range.mp hj)
-  have hch := Nat.choose_mul_factorial_mul_factorial hjn
+  have hch := Nat.choose_mul_factorial_mul_factorial (Nat.lt_succ_iff.mp (Finset.mem_range.mp hj))
   have hchQ : (Nat.choose n j : ℚ) * (Nat.factorial j : ℚ) * (Nat.factorial (n - j) : ℚ) =
       (Nat.factorial n : ℚ) := by exact_mod_cast hch
-  have hfj : (Nat.factorial j : ℚ) ≠ 0 := by positivity
-  have hfnj : (Nat.factorial (n - j) : ℚ) ≠ 0 := by positivity
-  have hfn : (Nat.factorial n : ℚ) ≠ 0 := by positivity
   push_cast
   field_simp
   linear_combination -(f j : ℚ) * (g (n - j) : ℚ) * hchQ
@@ -71,17 +62,8 @@ private lemma egf_mul_hinv (f : ℕ → ℤ) (hf0 : f 0 = 1) : egf f * egf (hinv
   | succ m =>
     rw [coeff_one, if_neg (Nat.succ_ne_zero m), egf, coeff_mk]
     have h0 : hmul f (hinv f) (m + 1) = 0 := by
-      simp only [hmul]
-      rw [Finset.sum_range_succ']
-      simp only [Nat.choose_zero_right, Nat.cast_one, hf0, one_mul, Nat.sub_zero]
-      have hsub : ∀ k ∈ Finset.range (m + 1), m + 1 - (k + 1) = m - k := fun k _ => by omega
-      have hsum : ∑ k ∈ Finset.range (m + 1),
-          (Nat.choose (m + 1) (k + 1) : ℤ) * f (k + 1) * hinv f (m + 1 - (k + 1)) =
-          ∑ k ∈ Finset.range (m + 1),
-          (Nat.choose (m + 1) (k + 1) : ℤ) * f (k + 1) * hinv f (m - k) :=
-        Finset.sum_congr rfl fun k hk => by rw [hsub k hk]
-      rw [hsum]
-      simp only [hinv]
+      simp only [hmul, Finset.sum_range_succ', hf0, Nat.choose_zero_right, Nat.cast_one,
+        one_mul, Nat.sub_zero, Nat.add_sub_add_right, hinv]
       ring
     rw [h0]; simp
 
@@ -136,8 +118,6 @@ private lemma egf_hdivpow (g : ℕ → ℤ) (hg0 : g 0 = 0) :
           C ((k + 1 : ℕ) : ℚ) = C ((Nat.factorial k : ℚ)⁻¹) := by
         rw [← map_mul]; congr 1
         rw [Nat.factorial_succ]; push_cast
-        have h1 : (k : ℚ) + 1 ≠ 0 := by positivity
-        have h2 : (Nat.factorial k : ℚ) ≠ 0 := by positivity
         field_simp
       calc derivative ℚ (egf g) *
             (C ((Nat.factorial k : ℚ)⁻¹) * egf g ^ k)
@@ -205,36 +185,23 @@ private lemma X_mul_egf (f : ℕ → ℤ) :
     rw [coeff_succ_X_mul, egf, coeff_mk, egf, coeff_mk]
     simp only [Nat.succ_ne_zero, ↓reduceIte, Nat.add_sub_cancel, Nat.factorial_succ]
     push_cast
-    have h1 : (m : ℚ) + 1 ≠ 0 := by positivity
-    have h2 : (Nat.factorial m : ℚ) ≠ 0 := by positivity
     field_simp
 
--- Congruence mod 3 helpers
+private lemma sum_mod3 {ι : Type} (s : Finset ι) (F G : ι → ℤ)
+    (h : ∀ i ∈ s, F i ≡ G i [ZMOD 3]) : ∑ i ∈ s, F i ≡ ∑ i ∈ s, G i [ZMOD 3] := by
+  unfold Int.ModEq at *
+  rw [Finset.sum_int_mod, Finset.sum_congr rfl h, ← Finset.sum_int_mod]
+
 private lemma hmul_congr_mod3 {f1 f2 g1 g2 : ℕ → ℤ} {N : ℕ}
-    (hf : ∀ m ≤ N, f1 m % 3 = f2 m % 3)
-    (hg : ∀ m ≤ N, g1 m % 3 = g2 m % 3) :
-    ∀ n ≤ N, hmul f1 g1 n % 3 = hmul f2 g2 n % 3 := by
-  intro n hn
-  simp only [hmul]
-  conv_lhs => rw [Finset.sum_int_mod]
-  conv_rhs => rw [Finset.sum_int_mod]
-  congr 1
-  refine Finset.sum_congr rfl fun j hj => ?_
-  have hjn : j ≤ n := Nat.lt_succ_iff.mp (Finset.mem_range.mp hj)
-  have h1 := hf j (by omega)
-  have h2 := hg (n - j) (by omega)
-  calc ((Nat.choose n j : ℤ) * f1 j * g1 (n - j)) % 3
-      = (((Nat.choose n j : ℤ) * f1 j) % 3 * (g1 (n - j) % 3)) % 3 := Int.mul_emod _ _ _
-    _ = ((((Nat.choose n j : ℤ) % 3 * (f1 j % 3)) % 3) * (g1 (n - j) % 3)) % 3 := by
-          rw [Int.mul_emod (Nat.choose n j : ℤ)]
-    _ = ((((Nat.choose n j : ℤ) % 3 * (f2 j % 3)) % 3) * (g2 (n - j) % 3)) % 3 := by rw [h1, h2]
-    _ = (((Nat.choose n j : ℤ) * f2 j) % 3 * (g2 (n - j) % 3)) % 3 := by
-          rw [← Int.mul_emod (Nat.choose n j : ℤ)]
-    _ = ((Nat.choose n j : ℤ) * f2 j * g2 (n - j)) % 3 := (Int.mul_emod _ _ _).symm
+    (hf : ∀ m ≤ N, f1 m ≡ f2 m [ZMOD 3]) (hg : ∀ m ≤ N, g1 m ≡ g2 m [ZMOD 3])
+    (n : ℕ) (hn : n ≤ N) : hmul f1 g1 n ≡ hmul f2 g2 n [ZMOD 3] :=
+  sum_mod3 _ _ _ fun j hj =>
+    ((Int.ModEq.refl _).mul (hf j ((Finset.mem_range_succ_iff.mp hj).trans hn))).mul
+      (hg _ ((Nat.sub_le n j).trans hn))
 
 private lemma hinv_congr_mod3 {f1 f2 : ℕ → ℤ} {N : ℕ}
-    (hf : ∀ m ≤ N, f1 m % 3 = f2 m % 3) :
-    ∀ n ≤ N, hinv f1 n % 3 = hinv f2 n % 3 := by
+    (hf : ∀ m ≤ N, f1 m ≡ f2 m [ZMOD 3]) :
+    ∀ n ≤ N, hinv f1 n ≡ hinv f2 n [ZMOD 3] := by
   intro n
   induction n using Nat.strong_induction_on with
   | h n ih =>
@@ -243,33 +210,14 @@ private lemma hinv_congr_mod3 {f1 f2 : ℕ → ℤ} {N : ℕ}
     | zero => simp [hinv]
     | succ m =>
       simp only [hinv]
-      have hsum : (∑ k ∈ Finset.range (m + 1),
-          (Nat.choose (m + 1) (k + 1) : ℤ) * f1 (k + 1) * hinv f1 (m - k)) % 3 =
-          (∑ k ∈ Finset.range (m + 1),
-          (Nat.choose (m + 1) (k + 1) : ℤ) * f2 (k + 1) * hinv f2 (m - k)) % 3 := by
-        conv_lhs => rw [Finset.sum_int_mod]
-        conv_rhs => rw [Finset.sum_int_mod]
-        congr 1
-        refine Finset.sum_congr rfl fun k hk => ?_
-        have hkm : k ≤ m := Nat.lt_succ_iff.mp (Finset.mem_range.mp hk)
-        have h1 := hf (k + 1) (by omega)
-        have h2 := ih (m - k) (by omega) (by omega)
-        calc ((Nat.choose (m + 1) (k + 1) : ℤ) * f1 (k + 1) * hinv f1 (m - k)) % 3
-            = (((Nat.choose (m + 1) (k + 1) : ℤ) * f1 (k + 1)) % 3 * (hinv f1 (m - k) % 3)) % 3 :=
-                Int.mul_emod _ _ _
-          _ = ((((Nat.choose (m + 1) (k + 1) : ℤ) % 3 * (f1 (k + 1) % 3)) % 3) *
-                (hinv f1 (m - k) % 3)) % 3 := by rw [Int.mul_emod (Nat.choose (m + 1) (k + 1) : ℤ)]
-          _ = ((((Nat.choose (m + 1) (k + 1) : ℤ) % 3 * (f2 (k + 1) % 3)) % 3) *
-                (hinv f2 (m - k) % 3)) % 3 := by rw [h1, h2]
-          _ = (((Nat.choose (m + 1) (k + 1) : ℤ) * f2 (k + 1)) % 3 * (hinv f2 (m - k) % 3)) % 3 := by
-                rw [← Int.mul_emod (Nat.choose (m + 1) (k + 1) : ℤ)]
-          _ = ((Nat.choose (m + 1) (k + 1) : ℤ) * f2 (k + 1) * hinv f2 (m - k)) % 3 :=
-                (Int.mul_emod _ _ _).symm
-      omega
+      refine Int.ModEq.neg (sum_mod3 _ _ _ fun k hk => ?_)
+      have := Finset.mem_range_succ_iff.mp hk
+      exact ((Int.ModEq.refl _).mul (hf (k + 1) (by omega))).mul
+        (ih (m - k) (by omega) (by omega))
 
 private lemma hdivpow_congr_mod3 {g1 g2 : ℕ → ℤ} {N : ℕ}
-    (hg : ∀ m ≤ N, g1 m % 3 = g2 m % 3) :
-    ∀ k n, n ≤ N → hdivpow g1 k n % 3 = hdivpow g2 k n % 3 := by
+    (hg : ∀ m ≤ N, g1 m ≡ g2 m [ZMOD 3]) :
+    ∀ k n, n ≤ N → hdivpow g1 k n ≡ hdivpow g2 k n [ZMOD 3] := by
   intro k
   induction k with
   | zero => intro n _; rfl
@@ -279,62 +227,36 @@ private lemma hdivpow_congr_mod3 {g1 g2 : ℕ → ℤ} {N : ℕ}
     | zero => rfl
     | succ m =>
       simp only [hdivpow]
-      conv_lhs => rw [Finset.sum_int_mod]
-      conv_rhs => rw [Finset.sum_int_mod]
-      congr 1
-      refine Finset.sum_congr rfl fun j hj => ?_
-      have hjm : j ≤ m := Nat.lt_succ_iff.mp (Finset.mem_range.mp hj)
-      have h1 := hg (j + 1) (by omega)
-      have h2 := ih (m - j) (by omega)
-      calc ((Nat.choose m j : ℤ) * g1 (j + 1) * hdivpow g1 k (m - j)) % 3
-          = (((Nat.choose m j : ℤ) * g1 (j + 1)) % 3 * (hdivpow g1 k (m - j) % 3)) % 3 :=
-              Int.mul_emod _ _ _
-        _ = ((((Nat.choose m j : ℤ) % 3 * (g1 (j + 1) % 3)) % 3) *
-              (hdivpow g1 k (m - j) % 3)) % 3 := by rw [Int.mul_emod (Nat.choose m j : ℤ)]
-        _ = ((((Nat.choose m j : ℤ) % 3 * (g2 (j + 1) % 3)) % 3) *
-              (hdivpow g2 k (m - j) % 3)) % 3 := by rw [h1, h2]
-        _ = (((Nat.choose m j : ℤ) * g2 (j + 1)) % 3 * (hdivpow g2 k (m - j) % 3)) % 3 := by
-              rw [← Int.mul_emod (Nat.choose m j : ℤ)]
-        _ = ((Nat.choose m j : ℤ) * g2 (j + 1) * hdivpow g2 k (m - j)) % 3 :=
-              (Int.mul_emod _ _ _).symm
+      refine sum_mod3 _ _ _ fun j hj => ?_
+      have := Finset.mem_range_succ_iff.mp hj
+      exact ((Int.ModEq.refl _).mul (hg (j + 1) (by omega))).mul (ih (m - j) (by omega))
 
-private lemma hmul_ones (n : ℕ) : hmul (fun _ => 1) (fun _ => 1) n = (2 : ℤ) ^ n := by
-  simp only [hmul, mul_one]
-  rw [← Nat.cast_sum, Nat.sum_range_choose]
-  push_cast; rfl
+private lemma hmul_pow (x y : ℤ) (n : ℕ) :
+    hmul (fun k => x ^ k) (fun k => y ^ k) n = (x + y) ^ n := by
+  simp only [hmul]
+  rw [add_pow]
+  exact Finset.sum_congr rfl fun j _ => by ring
+
+private lemma hmul_ones (n : ℕ) : hmul (fun _ => 1) (fun _ => 1) n = (1 + 1) ^ n := by
+  simpa only [one_pow] using hmul_pow 1 1 n
 
 private lemma hinv_ones (n : ℕ) : hinv (fun _ => 1) n = (-1 : ℤ) ^ n := by
-  have heq : egf (hinv (fun _ => 1)) = egf (fun k => (-1 : ℤ) ^ k) := by
-    have h1 : egf (fun _ => 1) * egf (fun k => (-1 : ℤ) ^ k) = 1 := by
-      rw [egf_mul]
-      ext m
-      cases m with
-      | zero => simp [egf, hmul]
-      | succ r =>
-        rw [coeff_one, if_neg (Nat.succ_ne_zero r), egf, coeff_mk]
-        have hzero : hmul (fun _ => 1) (fun k => (-1 : ℤ) ^ k) (r + 1) = 0 := by
-          simp only [hmul, mul_one]
-          have hbin := add_pow (1 : ℤ) (-1 : ℤ) (r + 1)
-          simp only [add_neg_cancel, zero_pow (Nat.succ_ne_zero r), one_pow, one_mul] at hbin
-          rw [hbin]
-          refine Finset.sum_congr rfl fun j _ => ?_
-          ring
-        rw [hzero]; simp
-    have h2 := egf_mul_hinv (fun _ => 1) rfl
-    calc egf (hinv (fun _ => 1))
-        = (egf (fun k => (-1 : ℤ) ^ k) * egf (fun _ => 1)) * egf (hinv (fun _ => 1)) := by
-            rw [mul_comm (egf (fun k => (-1 : ℤ) ^ k)), h1, one_mul]
-      _ = egf (fun k => (-1 : ℤ) ^ k) * (egf (fun _ => 1) * egf (hinv (fun _ => 1))) :=
-            mul_assoc _ _ _
-      _ = egf (fun k => (-1 : ℤ) ^ k) := by rw [h2, mul_one]
-  exact congr_fun (egf_injective heq) n
-
-private lemma pow_neg_one_mod3 (k : ℕ) : ((-1 : ℤ) ^ k) % 3 = ((2 : ℤ) ^ k) % 3 := by
-  induction k with
-  | zero => simp
-  | succ k ih =>
-    rw [pow_succ, pow_succ, Int.mul_emod, Int.mul_emod ((2 : ℤ) ^ k), ih]
-    omega
+  have h1 : egf (fun _ => 1) * egf (fun k => (-1 : ℤ) ^ k) = 1 := by
+    rw [egf_mul]
+    ext m
+    cases m with
+    | zero => simp [egf, hmul]
+    | succ r =>
+      rw [coeff_one, if_neg (Nat.succ_ne_zero r), egf, coeff_mk]
+      have hzero : hmul (fun _ => 1) (fun k => (-1 : ℤ) ^ k) (r + 1) = 0 := by
+        have := hmul_pow 1 (-1) (r + 1)
+        simp only [one_pow] at this
+        rw [this]; norm_num
+      rw [hzero]; simp
+  have h2 := egf_mul_hinv (fun _ => 1) rfl
+  have h3 : egf (hinv (fun _ => 1)) = egf (fun k => (-1 : ℤ) ^ k) := by
+    linear_combination (egf (fun k => (-1 : ℤ) ^ k)) * h2 - egf (hinv (fun _ => 1)) * h1
+  exact congr_fun (egf_injective h3) n
 
 private theorem main_proved :
     ∀ (a : ℕ → ℤ) (A B : PowerSeries ℚ),
@@ -345,61 +267,43 @@ private theorem main_proved :
         subst (X * A ^ 2) (exp ℚ) →
       ∀ n : ℕ, a n % 3 = 1 := by
   intro a A B hA ha0 hAB heq
-  have hA_egf : A = egf a := hA
-  have hB_egf : B = egf (hinv a) := by
-    have h1 := egf_mul_hinv a ha0
-    calc B = (egf (hinv a) * A) * B := by rw [hA_egf, mul_comm (egf (hinv a)), h1, one_mul]
-      _ = egf (hinv a) * (A * B) := mul_assoc _ _ _
-      _ = egf (hinv a) := by rw [hAB, mul_one]
+  obtain rfl : A = egf a := hA
+  have hB : B = egf (hinv a) := by
+    linear_combination (egf (hinv a)) * hAB - B * egf_mul_hinv a ha0
+  subst hB
   set g1 : ℕ → ℤ := fun n => if n = 0 then 0 else (n : ℤ) * hinv a (n - 1)
   set g2 : ℕ → ℤ := fun n => if n = 0 then 0 else (n : ℤ) * hmul a a (n - 1)
-  have hg1_0 : g1 0 = 0 := rfl
-  have hg2_0 : g2 0 = 0 := rfl
   have hg1_1 : g1 1 = 1 := by simp [g1, hinv]
   have hg2_1 : g2 1 = 1 := by simp [g2, hmul, ha0]
   have hcomp_eq : hcomp a g1 = hcomp (fun _ => 1) g2 := by
-    apply egf_injective
-    rw [← subst_egf a g1 hg1_0, ← subst_egf (fun _ => 1) g2 hg2_0, ← exp_eq_egf_one]
-    have hXB : X * B = egf g1 := by rw [hB_egf, X_mul_egf]
-    have hXA2 : X * A ^ 2 = egf g2 := by
-      rw [hA_egf, pow_two, egf_mul, X_mul_egf]
-    rw [← hXB, ← hXA2, ← hA_egf]
-    exact heq
+    rw [X_mul_egf, pow_two, egf_mul, X_mul_egf, exp_eq_egf_one,
+      subst_egf _ g1 rfl, subst_egf _ g2 rfl] at heq
+    exact egf_injective heq
   intro n
   induction n using Nat.strong_induction_on with
   | h n ih =>
     rcases Nat.eq_zero_or_pos n with rfl | hn
     · simp [ha0]
-    · have hprev : ∀ m ≤ n - 1, a m % 3 = ((fun _ : ℕ => (1 : ℤ)) m) % 3 := by
-        intro m hm; simp [ih m (by omega)]
-      have hg_mod3 : ∀ m ≤ n, g1 m % 3 = g2 m % 3 := by
+    · have hprev : ∀ m ≤ n - 1, a m ≡ 1 [ZMOD 3] := fun m hm => ih m (by omega)
+      have hg_mod3 : ∀ m ≤ n, g1 m ≡ g2 m [ZMOD 3] := by
         intro m hm
         rcases Nat.eq_zero_or_pos m with rfl | hmpos
-        · simp [g1, g2]
+        · rfl
         · simp only [g1, g2, show m ≠ 0 by omega, ↓reduceIte]
-          have hinv_m : hinv a (m - 1) % 3 = (-1 : ℤ) ^ (m - 1) % 3 := by
-            rw [← hinv_ones (m - 1)]
-            exact hinv_congr_mod3 hprev (m - 1) (by omega)
-          have hmul_m : hmul a a (m - 1) % 3 = (2 : ℤ) ^ (m - 1) % 3 := by
-            rw [← hmul_ones (m - 1)]
-            exact hmul_congr_mod3 hprev hprev (m - 1) (by omega)
-          rw [Int.mul_emod, Int.mul_emod (m : ℤ), hinv_m, hmul_m, pow_neg_one_mod3]
+          have hi := hinv_congr_mod3 hprev (m - 1) (by omega)
+          have hm' := hmul_congr_mod3 hprev hprev (m - 1) (by omega)
+          rw [hinv_ones] at hi
+          rw [hmul_ones] at hm'
+          exact (Int.ModEq.refl _).mul
+            (hi.trans (((by decide : (-1 : ℤ) ≡ 1 + 1 [ZMOD 3]).pow _).trans hm'.symm))
       have hce := congr_fun hcomp_eq n
       simp only [hcomp] at hce
-      rw [Finset.sum_range_succ, Finset.sum_range_succ,
-        hdivpow_self g1 hg1_1 n, hdivpow_self g2 hg2_1 n, mul_one, one_mul] at hce
-      have hsums : (∑ k ∈ Finset.range n, a k * hdivpow g1 k n) % 3 =
-          (∑ k ∈ Finset.range n, (1 : ℤ) * hdivpow g2 k n) % 3 := by
-        conv_lhs => rw [Finset.sum_int_mod]
-        conv_rhs => rw [Finset.sum_int_mod]
-        congr 1
-        refine Finset.sum_congr rfl fun k hk => ?_
-        have hkn : k < n := Finset.mem_range.mp hk
-        rw [Int.mul_emod, Int.mul_emod (1 : ℤ), ih k hkn,
-          hdivpow_congr_mod3 hg_mod3 k n le_rfl]
-        simp
-      have hmod := congr_arg (· % 3) hce
-      rw [Int.add_emod, Int.add_emod _ 1, hsums] at hmod
+      rw [Finset.sum_range_succ, Finset.sum_range_succ, hdivpow_self g1 hg1_1 n,
+        hdivpow_self g2 hg2_1 n, mul_one, one_mul] at hce
+      have hsums := sum_mod3 (Finset.range n) _ _ fun k hk =>
+        (hprev k (by have := Finset.mem_range.mp hk; omega)).mul
+          (hdivpow_congr_mod3 hg_mod3 k n le_rfl)
+      unfold Int.ModEq at hsums
       omega
 
 end OMA.S_oeis_a368631
