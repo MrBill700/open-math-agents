@@ -11,21 +11,10 @@ def T : ℕ → ℤ → ℤ
 theorem T_zero (k : ℤ) : T 0 k = if k = 0 then 1 else 0 := by
   rw [T]
 
-theorem T_succ' (n n' : ℕ) (k km kp : ℤ) (hn : n' = n + 1) (hm : km = k - 1 := by norm_num) (hp : kp = k + 1 := by norm_num) :
-    T n' k = T n km + T n k + T n kp := by
-  subst hn hm hp
+theorem T_succ' (n : ℕ) (k km kp : ℤ) (hm : km = k - 1 := by norm_num) (hp : kp = k + 1 := by norm_num) :
+    T (n + 1) k = T n km + T n k + T n kp := by
+  subst hm hp
   rw [T]
-
-theorem T_symm (n : ℕ) : ∀ k : ℤ, T n (-k) = T n k := by
-  induction n with
-  | zero =>
-    intro k
-    simp only [T_zero, neg_eq_zero]
-  | succ n ih =>
-    intro k
-    rw [T_succ' n (n + 1) (-k) (-(k + 1)) (-(k - 1)) rfl (by ring) (by ring),
-      T_succ' n (n + 1) k (k - 1) (k + 1) rfl rfl rfl, ih, ih, ih]
-    ring
 
 /-- The three-term relation in `k` (from `f' (1 + x + x^2) = n (1 + 2x) f`). -/
 theorem R (n : ℕ) : ∀ k km kp : ℤ, km = k - 1 → kp = k + 1 →
@@ -35,24 +24,13 @@ theorem R (n : ℕ) : ∀ k km kp : ℤ, km = k - 1 → kp = k + 1 →
     intro k km kp hm hp
     subst hm hp
     simp only [T_zero]
-    by_cases h0 : k = 0
-    · subst h0
-      simp
-    · by_cases h1 : k = 1
-      · subst h1
-        simp
-      · by_cases h2 : k = -1
-        · subst h2
-          simp
-        · have a1 : ¬ (k + 1 = 0) := by omega
-          have a2 : ¬ (k - 1 = 0) := by omega
-          simp [h0, a1, a2]
+    split_ifs <;> omega
   | succ n ih =>
     intro k km kp hm hp
     subst hm hp
-    have e1 := T_succ' n (n + 1) (k + 1) k (k + 2) rfl (by ring) (by ring)
-    have e2 := T_succ' n (n + 1) k (k - 1) (k + 1) rfl rfl rfl
-    have e3 := T_succ' n (n + 1) (k - 1) (k - 2) k rfl (by ring) (by ring)
+    have e1 := T_succ' n (k + 1) k (k + 2) (by ring) (by ring)
+    have e2 := T_succ' n k (k - 1) (k + 1)
+    have e3 := T_succ' n (k - 1) (k - 2) k (by ring) (by ring)
     have i1 := ih (k + 1) k (k + 2) (by ring) (by ring)
     have i2 := ih k (k - 1) (k + 1) rfl rfl
     have i3 := ih (k - 1) (k - 2) k (by ring) (by ring)
@@ -75,24 +53,15 @@ open Classical in
 noncomputable def sel (Q : Prop) (v : ℤ) : ℤ := if Q then v else 0
 
 theorem sel_pos {Q : Prop} (hQ : Q) (v : ℤ) : sel Q v = v := by
-  unfold sel
-  simp [hQ]
+  simp [sel, hQ]
 
 theorem sel_neg {Q : Prop} (hQ : ¬ Q) (v : ℤ) : sel Q v = 0 := by
-  unfold sel
-  simp [hQ]
+  simp [sel, hQ]
 
 theorem GW_zero_self (P : ℕ → ℤ → ℤ → Prop) (a : ℤ) : ((GW P a 0 a).ncard : ℤ) = 1 := by
   have : GW P a 0 a = {fun _ => a} := by
     ext s
-    simp only [GW, Set.mem_ofPred_eq, Set.mem_singleton_iff]
-    constructor
-    · rintro ⟨h0, -, -⟩
-      funext i
-      rw [Fin.fin_one_eq_zero i]
-      exact h0
-    · rintro rfl
-      exact ⟨rfl, rfl, fun i => i.elim0⟩
+    simp [GW, funext_iff, Fin.forall_fin_one]
   rw [this, Set.ncard_singleton]
   norm_num
 
@@ -186,20 +155,7 @@ theorem GW_finite (P : ℕ → ℤ → ℤ → Prop) (a : ℤ)
 
 theorem B_card (P : ℕ → ℤ → ℤ → Prop) (a : ℤ) (n : ℕ) (h x : ℤ) :
     ((B P a n h x).ncard : ℤ) = sel (P (n + 1) x h) ((GW P a n x).ncard : ℤ) := by
-  by_cases hQ : P (n + 1) x h
-  · rw [sel_pos hQ]
-    have e : B P a n h x = GW P a n x := by
-      ext s
-      simp only [B, Set.mem_ofPred_eq]
-      exact ⟨fun hh => hh.2, fun hh => ⟨hQ, hh⟩⟩
-    rw [e]
-  · rw [sel_neg hQ]
-    have e : B P a n h x = ∅ := by
-      ext s
-      simp only [B, Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false]
-      exact fun hh => hQ hh.1
-    rw [e, Set.ncard_empty]
-    norm_num
+  by_cases hQ : P (n + 1) x h <;> simp [B, sel, hQ]
 
 /-- The transfer step: a walk of length `n + 1` is a walk of length `n` plus one allowed step. -/
 theorem GW_succ (P : ℕ → ℤ → ℤ → Prop) (a : ℤ)
@@ -228,10 +184,8 @@ theorem GW_zero (P : ℕ → ℤ → ℤ → Prop) (a h : ℤ) : ((GW P a 0 h).n
   rw [T_zero]
   by_cases e : h = a
   · subst e
-    rw [GW_zero_self]
-    simp
-  · have e' : ¬ (h - a = 0) := by omega
-    rw [GW_zero_ne _ _ _ e, if_neg e']
+    simp [GW_zero_self]
+  · simp [GW_zero_ne P a h e, sub_eq_zero, e]
 
 /-- A walk on the natural numbers, read as an integer walk. -/
 def up (n : ℕ) (s : Fin (n + 1) → ℕ) : Fin (n + 1) → ℤ := fun i => (s i : ℤ)
@@ -294,14 +248,11 @@ theorem bridge (n : ℕ) : OMA.S_oeis_a026071.walks n = GW P4 0 n 4 := by
       rw [← e1, ← e2] at h1
       exact abs_le.mpr ⟨by omega, by omega⟩
 
-theorem T0_congr (a b : ℤ) (h : a = b := by ring) : T 0 a = T 0 b := by rw [h]
-
 theorem one (h : ℤ) : ((GW P4 0 (0 + 1) h).ncard : ℤ) = T 0 (h - 1) + T 0 (h + 1) := by
   have q1 : P4 (0 + 1) (h - 1) h := ⟨by omega, fun _ => by omega⟩
   have q2 : ¬ P4 (0 + 1) h h := fun hq => hq.2 (by norm_num) rfl
   have q3 : P4 (0 + 1) (h + 1) h := ⟨by omega, fun _ => by omega⟩
-  rw [GW_succ P4 0 hP4 0 h, sel_pos q1, sel_neg q2, sel_pos q3, GW_zero, GW_zero,
-    T0_congr (h - 1 - 0) (h - 1), T0_congr (h + 1 - 0) (h + 1)]
+  rw [GW_succ P4 0 hP4 0 h, sel_pos q1, sel_neg q2, sel_pos q3, GW_zero, GW_zero, sub_zero, sub_zero]
   ring
 
 /-- Walks after the two forced steps: from `-2`, `0` (twice) and `2`. -/
@@ -311,9 +262,8 @@ theorem G_succ (n : ℕ) (h hm hp : ℤ) (e1 : hm = h - 1) (e2 : hp = h + 1) :
     G (n + 1) h = G n hm + G n h + G n hp := by
   subst e1 e2
   unfold G
-  rw [T_succ' n (n + 1) h (h - 1) (h + 1) rfl rfl rfl,
-    T_succ' n (n + 1) (h + 2) (h - 1 + 2) (h + 1 + 2) rfl (by ring) (by ring),
-    T_succ' n (n + 1) (h - 2) (h - 1 - 2) (h + 1 - 2) rfl (by ring) (by ring)]
+  rw [T_succ' n h (h - 1) (h + 1), T_succ' n (h + 2) (h - 1 + 2) (h + 1 + 2) (by ring) (by ring),
+    T_succ' n (h - 2) (h - 1 - 2) (h + 1 - 2) (by ring) (by ring)]
   ring
 
 theorem cnt_eq : ∀ (m : ℕ) (h : ℤ), ((GW P4 0 (m + 1 + 1) h).ncard : ℤ) = G m h := by
@@ -326,9 +276,7 @@ theorem cnt_eq : ∀ (m : ℕ) (h : ℤ), ((GW P4 0 (m + 1 + 1) h).ncard : ℤ) 
     have q3 : P4 (0 + 1 + 1) (h + 1) h := ⟨by omega, fun _ => by omega⟩
     rw [GW_succ P4 0 hP4 (0 + 1) h, sel_pos q1, sel_neg q2, sel_pos q3, one, one]
     unfold G
-    rw [T0_congr (h - 1 - 1) (h - 2), T0_congr (h - 1 + 1) h,
-      T0_congr (h + 1 - 1) h, T0_congr (h + 1 + 1) (h + 2)]
-    ring
+    ring_nf
   | succ m ih =>
     intro h
     have q1 : P4 (m + 1 + 1 + 1) (h - 1) h := ⟨by omega, fun _ => by omega⟩
@@ -346,6 +294,8 @@ theorem a_eq (m : ℕ) : OMA.S_oeis_a026071.a (m + 2) = T m 6 + 2 * T m 4 + T m 
 
 end A026071
 
+open WK
+
 theorem OMA.solution : type_of% @OMA.S_oeis_a026071.main := by
   intro n hn
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 6 := ⟨n - 6, by omega⟩
@@ -353,52 +303,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a026071.main := by
   have s2 : m + 6 - 2 = m + 4 := by omega
   have s3 : m + 6 - 3 = m + 3 := by omega
   have s4 : m + 6 - 4 = m + 2 := by omega
-  rw [s1, s2, s3, s4]
-  have a6 : OMA.S_oeis_a026071.a (m + 6) = WK.T (m + 4) 6 + 2 * WK.T (m + 4) 4 + WK.T (m + 4) 2 := A026071.a_eq (m + 4)
-  have a5 : OMA.S_oeis_a026071.a (m + 5) = WK.T (m + 3) 6 + 2 * WK.T (m + 3) 4 + WK.T (m + 3) 2 := A026071.a_eq (m + 3)
-  have a4 : OMA.S_oeis_a026071.a (m + 4) = WK.T (m + 2) 6 + 2 * WK.T (m + 2) 4 + WK.T (m + 2) 2 := A026071.a_eq (m + 2)
-  have a3 : OMA.S_oeis_a026071.a (m + 3) = WK.T (m + 1) 6 + 2 * WK.T (m + 1) 4 + WK.T (m + 1) 2 := A026071.a_eq (m + 1)
-  have a2 : OMA.S_oeis_a026071.a (m + 2) = WK.T m 6 + 2 * WK.T m 4 + WK.T m 2 := A026071.a_eq m
-  rw [a6, a5, a4, a3, a2]
+  rw [s1, s2, s3, s4, A026071.a_eq (m + 4), A026071.a_eq (m + 3), A026071.a_eq (m + 2), A026071.a_eq (m + 1), A026071.a_eq m]
   push_cast
-  have p3_2 := WK.T_succ' (m + 3) (m + 4) (2:ℤ) (1:ℤ) (3:ℤ) rfl
-  have p3_4 := WK.T_succ' (m + 3) (m + 4) (4:ℤ) (3:ℤ) (5:ℤ) rfl
-  have p3_6 := WK.T_succ' (m + 3) (m + 4) (6:ℤ) (5:ℤ) (7:ℤ) rfl
-  have p2_1 := WK.T_succ' (m + 2) (m + 3) (1:ℤ) (0:ℤ) (2:ℤ) rfl
-  have p2_2 := WK.T_succ' (m + 2) (m + 3) (2:ℤ) (1:ℤ) (3:ℤ) rfl
-  have p2_3 := WK.T_succ' (m + 2) (m + 3) (3:ℤ) (2:ℤ) (4:ℤ) rfl
-  have p2_4 := WK.T_succ' (m + 2) (m + 3) (4:ℤ) (3:ℤ) (5:ℤ) rfl
-  have p2_5 := WK.T_succ' (m + 2) (m + 3) (5:ℤ) (4:ℤ) (6:ℤ) rfl
-  have p2_6 := WK.T_succ' (m + 2) (m + 3) (6:ℤ) (5:ℤ) (7:ℤ) rfl
-  have p2_7 := WK.T_succ' (m + 2) (m + 3) (7:ℤ) (6:ℤ) (8:ℤ) rfl
-  have p1_0 := WK.T_succ' (m + 1) (m + 2) (0:ℤ) (-1:ℤ) (1:ℤ) rfl
-  have p1_1 := WK.T_succ' (m + 1) (m + 2) (1:ℤ) (0:ℤ) (2:ℤ) rfl
-  have p1_2 := WK.T_succ' (m + 1) (m + 2) (2:ℤ) (1:ℤ) (3:ℤ) rfl
-  have p1_3 := WK.T_succ' (m + 1) (m + 2) (3:ℤ) (2:ℤ) (4:ℤ) rfl
-  have p1_4 := WK.T_succ' (m + 1) (m + 2) (4:ℤ) (3:ℤ) (5:ℤ) rfl
-  have p1_5 := WK.T_succ' (m + 1) (m + 2) (5:ℤ) (4:ℤ) (6:ℤ) rfl
-  have p1_6 := WK.T_succ' (m + 1) (m + 2) (6:ℤ) (5:ℤ) (7:ℤ) rfl
-  have p1_7 := WK.T_succ' (m + 1) (m + 2) (7:ℤ) (6:ℤ) (8:ℤ) rfl
-  have p1_8 := WK.T_succ' (m + 1) (m + 2) (8:ℤ) (7:ℤ) (9:ℤ) rfl
-  have p0_n1 := WK.T_succ' m (m + 1) (-1:ℤ) (-2:ℤ) (0:ℤ) rfl
-  have p0_0 := WK.T_succ' m (m + 1) (0:ℤ) (-1:ℤ) (1:ℤ) rfl
-  have p0_1 := WK.T_succ' m (m + 1) (1:ℤ) (0:ℤ) (2:ℤ) rfl
-  have p0_2 := WK.T_succ' m (m + 1) (2:ℤ) (1:ℤ) (3:ℤ) rfl
-  have p0_3 := WK.T_succ' m (m + 1) (3:ℤ) (2:ℤ) (4:ℤ) rfl
-  have p0_4 := WK.T_succ' m (m + 1) (4:ℤ) (3:ℤ) (5:ℤ) rfl
-  have p0_5 := WK.T_succ' m (m + 1) (5:ℤ) (4:ℤ) (6:ℤ) rfl
-  have p0_6 := WK.T_succ' m (m + 1) (6:ℤ) (5:ℤ) (7:ℤ) rfl
-  have p0_7 := WK.T_succ' m (m + 1) (7:ℤ) (6:ℤ) (8:ℤ) rfl
-  have p0_8 := WK.T_succ' m (m + 1) (8:ℤ) (7:ℤ) (9:ℤ) rfl
-  have p0_9 := WK.T_succ' m (m + 1) (9:ℤ) (8:ℤ) (10:ℤ) rfl
-  have r_9 := WK.R m (9:ℤ) (8:ℤ) (10:ℤ) (by norm_num) (by norm_num)
-  have r_7 := WK.R m (7:ℤ) (6:ℤ) (8:ℤ) (by norm_num) (by norm_num)
-  have r_6 := WK.R m (6:ℤ) (5:ℤ) (7:ℤ) (by norm_num) (by norm_num)
-  have r_5 := WK.R m (5:ℤ) (4:ℤ) (6:ℤ) (by norm_num) (by norm_num)
-  have r_4 := WK.R m (4:ℤ) (3:ℤ) (5:ℤ) (by norm_num) (by norm_num)
-  have r_3 := WK.R m (3:ℤ) (2:ℤ) (4:ℤ) (by norm_num) (by norm_num)
-  have r_2 := WK.R m (2:ℤ) (1:ℤ) (3:ℤ) (by norm_num) (by norm_num)
-  have r_1 := WK.R m (1:ℤ) (0:ℤ) (2:ℤ) (by norm_num) (by norm_num)
-  have r_0 := WK.R m (0:ℤ) (-1:ℤ) (1:ℤ) (by norm_num) (by norm_num)
-  have r_n1 := WK.R m (-1:ℤ) (-2:ℤ) (0:ℤ) (by norm_num) (by norm_num)
-  linear_combination (-(m:ℤ)^2 - 12*(m:ℤ) - 20) * p3_2 + (-2*(m:ℤ)^2 - 24*(m:ℤ) - 40) * p3_4 + (-(m:ℤ)^2 - 12*(m:ℤ) - 20) * p3_6 + (-(m:ℤ)^2 - 12*(m:ℤ) - 20) * p2_1 + (3*(m:ℤ)^2 + 27*(m:ℤ) + 42) * p2_2 + (-3*(m:ℤ)^2 - 36*(m:ℤ) - 60) * p2_3 + (6*(m:ℤ)^2 + 54*(m:ℤ) + 84) * p2_4 + (-3*(m:ℤ)^2 - 36*(m:ℤ) - 60) * p2_5 + (3*(m:ℤ)^2 + 27*(m:ℤ) + 42) * p2_6 + (-(m:ℤ)^2 - 12*(m:ℤ) - 20) * p2_7 + (-(m:ℤ)^2 - 12*(m:ℤ) - 20) * p1_0 + (2*(m:ℤ)^2 + 15*(m:ℤ) + 22) * p1_1 + (-3*(m:ℤ)^2 - 22*(m:ℤ) + 16) * p1_2 + (6*(m:ℤ)^2 + 45*(m:ℤ) + 66) * p1_3 + (-4*(m:ℤ)^2 - 20*(m:ℤ) + 72) * p1_4 + (6*(m:ℤ)^2 + 45*(m:ℤ) + 66) * p1_5 + (-3*(m:ℤ)^2 - 22*(m:ℤ) + 16) * p1_6 + (2*(m:ℤ)^2 + 15*(m:ℤ) + 22) * p1_7 + (-(m:ℤ)^2 - 12*(m:ℤ) - 20) * p1_8 + (-(m:ℤ)^2 - 12*(m:ℤ) - 20) * p0_n1 + ((m:ℤ)^2 + 3*(m:ℤ) + 2) * p0_0 + (-2*(m:ℤ)^2 - 19*(m:ℤ) + 18) * p0_1 + ((m:ℤ)^2 + 3*(m:ℤ) + 50) * p0_2 + (-(m:ℤ)^2 + 3*(m:ℤ) + 154) * p0_3 + (96) * p0_4 + (-(m:ℤ)^2 + 3*(m:ℤ) + 154) * p0_5 + ((m:ℤ)^2 + 3*(m:ℤ) + 50) * p0_6 + (-2*(m:ℤ)^2 - 19*(m:ℤ) + 18) * p0_7 + ((m:ℤ)^2 + 3*(m:ℤ) + 2) * p0_8 + (-(m:ℤ)^2 - 12*(m:ℤ) - 20) * p0_9 + (-(m:ℤ) - 2) * r_9 + (2 - 3*(m:ℤ)) * r_7 + (8) * r_6 + (28 - 2*(m:ℤ)) * r_5 + (24) * r_4 + (2*(m:ℤ) + 52) * r_3 + (24) * r_2 + (3*(m:ℤ) + 38) * r_1 + (8) * r_0 + ((m:ℤ) + 10) * r_n1
+  set z : ℤ := (m : ℤ)
+  linear_combination (-z^2 - 12*z - 20) * WK.T_succ' (m + 3) 2 1 3 + (-2*z^2 - 24*z - 40) * WK.T_succ' (m + 3) 4 3 5 + (-z^2 - 12*z - 20) * WK.T_succ' (m + 3) 6 5 7 + (-z^2 - 12*z - 20) * WK.T_succ' (m + 2) 1 0 2 + (3*z^2 + 27*z + 42) * WK.T_succ' (m + 2) 2 1 3 + (-3*z^2 - 36*z - 60) * WK.T_succ' (m + 2) 3 2 4 + (6*z^2 + 54*z + 84) * WK.T_succ' (m + 2) 4 3 5 + (-3*z^2 - 36*z - 60) * WK.T_succ' (m + 2) 5 4 6 + (3*z^2 + 27*z + 42) * WK.T_succ' (m + 2) 6 5 7 + (-z^2 - 12*z - 20) * WK.T_succ' (m + 2) 7 6 8 + (-z^2 - 12*z - 20) * WK.T_succ' (m + 1) 0 (-1) 1 + (2*z^2 + 15*z + 22) * WK.T_succ' (m + 1) 1 0 2 + (-3*z^2 - 22*z + 16) * WK.T_succ' (m + 1) 2 1 3 + (6*z^2 + 45*z + 66) * WK.T_succ' (m + 1) 3 2 4 + (-4*z^2 - 20*z + 72) * WK.T_succ' (m + 1) 4 3 5 + (6*z^2 + 45*z + 66) * WK.T_succ' (m + 1) 5 4 6 + (-3*z^2 - 22*z + 16) * WK.T_succ' (m + 1) 6 5 7 + (2*z^2 + 15*z + 22) * WK.T_succ' (m + 1) 7 6 8 + (-z^2 - 12*z - 20) * WK.T_succ' (m + 1) 8 7 9 + (-z^2 - 12*z - 20) * WK.T_succ' (m) (-1) (-2) 0 + (z^2 + 3*z + 2) * WK.T_succ' (m) 0 (-1) 1 + (-2*z^2 - 19*z + 18) * WK.T_succ' (m) 1 0 2 + (z^2 + 3*z + 50) * WK.T_succ' (m) 2 1 3 + (-z^2 + 3*z + 154) * WK.T_succ' (m) 3 2 4 + 96 * WK.T_succ' (m) 4 3 5 + (-z^2 + 3*z + 154) * WK.T_succ' (m) 5 4 6 + (z^2 + 3*z + 50) * WK.T_succ' (m) 6 5 7 + (-2*z^2 - 19*z + 18) * WK.T_succ' (m) 7 6 8 + (z^2 + 3*z + 2) * WK.T_succ' (m) 8 7 9 + (-z^2 - 12*z - 20) * WK.T_succ' (m) 9 8 10 + (-z - 2) * WK.R m 9 8 10 rfl rfl + (2 - 3*z) * WK.R m 7 6 8 rfl rfl + 8 * WK.R m 6 5 7 rfl rfl + (28 - 2*z) * WK.R m 5 4 6 rfl rfl + 24 * WK.R m 4 3 5 rfl rfl + (2*z + 52) * WK.R m 3 2 4 rfl rfl + 24 * WK.R m 2 1 3 rfl rfl + (3*z + 38) * WK.R m 1 0 2 rfl rfl + 8 * WK.R m 0 (-1) 1 rfl rfl + (z + 10) * WK.R m (-1) (-2) 0 rfl rfl
