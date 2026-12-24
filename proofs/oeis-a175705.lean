@@ -6,46 +6,29 @@ namespace OMA.P_oeis_a175705
 open Filter Finset
 open scoped ArithmeticFunction.sigma
 
-/-- sigma_2 as a real function; `s 0 = 0`. -/
 noncomputable def s (i : ℕ) : ℝ := (σ 2 i : ℝ)
-
-/-- Partial sums `S m = Σ_{j ≤ m} σ₂ j`. -/
 noncomputable def S (m : ℕ) : ℝ := ∑ j ∈ range (m + 1), s j
-
-/-- `w t = t^3 - (t-1)^3` for `t ≥ 1`, `w 0 = 0`. -/
 noncomputable def w (t : ℕ) : ℝ := if t = 0 then 0 else 3 * (t : ℝ) ^ 2 - 3 * t + 1
-
 noncomputable def Z : ℝ := OMA.S_oeis_a175705.zeta3
 noncomputable def Z2 : ℝ := ∑' m : ℕ, 1 / ((m : ℝ) + 1) ^ 2
 noncomputable def K : ℝ := 2 * Z2 + 1
+noncomputable def E (N : ℕ) : ℝ := ∑ i ∈ range (N + 1), s i * ((N - i : ℕ) : ℝ) ^ 3
+noncomputable def DD (N : ℕ) : ℝ := ∑ i ∈ range (N + 1), s i * S (N - i)
+noncomputable def Q (N : ℕ) : ℝ := ∑ t ∈ range (N + 1), w t * ((N - t : ℕ) : ℝ) ^ 3
 
+lemma s_nonneg (i : ℕ) : 0 ≤ s i := Nat.cast_nonneg _
 
-lemma s_nonneg (i : ℕ) : 0 ≤ s i := by
-  unfold s
-  exact Nat.cast_nonneg _
+lemma s_zero : s 0 = 0 := by simp [s]
 
-lemma s_zero : s 0 = 0 := by
-  simp [s]
+lemma S_zero : S 0 = 0 := by simp [S, s_zero]
 
-lemma S_zero : S 0 = 0 := by
-  simp [S, s_zero]
-
-lemma S_succ (m : ℕ) : S (m + 1) = S m + s (m + 1) := by
-  unfold S
-  rw [sum_range_succ]
+lemma S_succ (m : ℕ) : S (m + 1) = S m + s (m + 1) := sum_range_succ _ _
 
 lemma w_nonneg (t : ℕ) : 0 ≤ w t := by
-  unfold w
-  split_ifs with h
-  · exact le_refl _
-  · have ht : (1 : ℝ) ≤ t := by
-      have : 1 ≤ t := Nat.one_le_iff_ne_zero.mpr h
-      exact_mod_cast this
-    nlinarith
+  unfold w; split_ifs <;> nlinarith [sq_nonneg ((t : ℝ) - 1 / 2)]
 
 lemma w_succ (t : ℕ) : w (t + 1) = 3 * ((t : ℝ) + 1) ^ 2 - 3 * ((t : ℝ) + 1) + 1 := by
-  unfold w
-  simp
+  simp [w]
 
 lemma sum_w (M : ℕ) : ∑ t ∈ range (M + 1), w t = (M : ℝ) ^ 3 := by
   induction M with
@@ -55,61 +38,16 @@ lemma sum_w (M : ℕ) : ∑ t ∈ range (M + 1), w t = (M : ℝ) ^ 3 := by
     push_cast
     ring
 
-lemma inner_ite (g : ℕ → ℝ) (N i : ℕ) (hi : i ≤ N) :
-    ∑ j ∈ range (N - i + 1), g j = ∑ j ∈ range (N + 1), if i + j ≤ N then g j else 0 := by
-  rw [← sum_filter]
-  congr 1
-  ext j
-  simp only [mem_range, mem_filter]
-  omega
-
 lemma swap (f g : ℕ → ℝ) (N : ℕ) :
     ∑ i ∈ range (N + 1), f i * ∑ j ∈ range (N - i + 1), g j =
       ∑ j ∈ range (N + 1), g j * ∑ i ∈ range (N - j + 1), f i := by
-  have hL : ∑ i ∈ range (N + 1), f i * ∑ j ∈ range (N - i + 1), g j =
-      ∑ i ∈ range (N + 1), ∑ j ∈ range (N + 1), f i * (if i + j ≤ N then g j else 0) := by
-    refine sum_congr rfl (fun i hi => ?_)
-    rw [inner_ite g N i (by rw [mem_range] at hi; omega), mul_sum]
-  have hR : ∑ j ∈ range (N + 1), g j * ∑ i ∈ range (N - j + 1), f i =
-      ∑ j ∈ range (N + 1), ∑ i ∈ range (N + 1), g j * (if j + i ≤ N then f i else 0) := by
-    refine sum_congr rfl (fun j hj => ?_)
-    rw [inner_ite f N j (by rw [mem_range] at hj; omega), mul_sum]
-  rw [hL, hR, sum_comm]
-  refine sum_congr rfl (fun j _ => sum_congr rfl (fun i _ => ?_))
-  by_cases h : i + j ≤ N
-  · rw [if_pos h, if_pos (by omega)]
-    ring
-  · rw [if_neg h, if_neg (by omega)]
-    ring
+  simp only [mul_sum]
+  refine (sum_comm' fun i j => ?_).trans (sum_congr rfl fun _ _ => sum_congr rfl fun _ _ => mul_comm _ _)
+  simp only [mem_range]
+  omega
 
-lemma a_cast (k : ℕ) :
-    ((OMA.S_oeis_a175705.a k : ℕ) : ℝ) = ∑ i ∈ range (k + 1), s i * s (k + 1 - i) := by
-  unfold OMA.S_oeis_a175705.a
-  push_cast
-  have hI : Ico (0 + 1) (k + 1) = Icc 1 k := by
-    ext j
-    simp only [mem_Ico, mem_Icc]
-    omega
-  rw [range_eq_Ico, sum_eq_sum_Ico_succ_bot (by omega), s_zero, zero_mul, zero_add, hI]
-  rfl
-
-lemma psum_eq (n : ℕ) :
-    ((∑ k ∈ Icc 1 n, OMA.S_oeis_a175705.a k : ℕ) : ℝ) =
-      ∑ i ∈ range (n + 2), s i * S (n + 1 - i) := by
-  induction n with
-  | zero =>
-    simp [sum_range_succ, s_zero, S_zero]
-  | succ n ih =>
-    rw [sum_Icc_succ_top (by omega), Nat.cast_add, ih, a_cast, sum_range_succ _ (n + 2),
-      show n + 1 + 1 - (n + 2) = 0 by omega, S_zero, mul_zero, add_zero, ← sum_add_distrib]
-    refine sum_congr rfl (fun i hi => ?_)
-    rw [mem_range] at hi
-    rw [show n + 1 + 1 - i = (n + 1 - i) + 1 by omega, S_succ]
-    ring
-
-lemma E_eq (N : ℕ) :
-    ∑ i ∈ range (N + 1), s i * ((N - i : ℕ) : ℝ) ^ 3 =
-      ∑ t ∈ range (N + 1), w t * S (N - t) := by
+lemma E_eq (N : ℕ) : E N = ∑ t ∈ range (N + 1), w t * S (N - t) := by
+  unfold E
   simp_rw [← sum_w]
   rw [swap s w N]
   rfl
@@ -129,27 +67,31 @@ lemma Q_poly (X : ℝ) (M : ℕ) :
     push_cast
     ring
 
-lemma Q_eq (N : ℕ) :
-    ∑ t ∈ range (N + 1), w t * ((N - t : ℕ) : ℝ) ^ 3 =
-      (N : ℝ) ^ 6 / 20 - 3 * (N : ℝ) ^ 5 / 20 + (N : ℝ) ^ 4 / 4 - (N : ℝ) ^ 3 / 4
-        + (N : ℝ) ^ 2 / 5 - (N : ℝ) / 10 := by
-  have h : ∑ t ∈ range (N + 1), w t * ((N - t : ℕ) : ℝ) ^ 3 =
-      ∑ t ∈ range (N + 1), w t * ((N : ℝ) - t) ^ 3 := by
-    refine sum_congr rfl (fun t ht => ?_)
+lemma Q_close (N : ℕ) (hN : 1 ≤ (N : ℝ)) : |Q N - (N : ℝ) ^ 6 / 20| ≤ (N : ℝ) ^ 5 := by
+  have h : Q N = ∑ t ∈ range (N + 1), w t * ((N : ℝ) - t) ^ 3 := by
+    unfold Q
+    refine sum_congr rfl fun t ht => ?_
     rw [mem_range] at ht
     rw [Nat.cast_sub (by omega)]
-  rw [h, Q_poly]
-  ring
+  have h0 : (0 : ℝ) ≤ N := by positivity
+  have h1 : (N : ℝ) ≤ (N : ℝ) ^ 5 := le_self_pow₀ hN (by norm_num)
+  have h2 := pow_le_pow_right₀ hN (show 2 ≤ 5 by norm_num)
+  have h3 := pow_le_pow_right₀ hN (show 3 ≤ 5 by norm_num)
+  have h4 := pow_le_pow_right₀ hN (show 4 ≤ 5 by norm_num)
+  rw [h, Q_poly, abs_le]
+  constructor <;> linarith [pow_nonneg h0 2, pow_nonneg h0 3, pow_nonneg h0 4]
 
-lemma summ3 : Summable (fun m : ℕ => 1 / ((m : ℝ) + 1) ^ 3) := by
-  have := (summable_nat_add_iff 1).2 (Real.summable_one_div_nat_pow.2 (by norm_num : 1 < 3))
-  simpa using this
-
-lemma summ2 : Summable (fun m : ℕ => 1 / ((m : ℝ) + 1) ^ 2) := by
-  have := (summable_nat_add_iff 1).2 (Real.summable_one_div_nat_pow.2 (by norm_num : 1 < 2))
-  simpa using this
+lemma summ (k : ℕ) (hk : 1 < k) : Summable (fun m : ℕ => 1 / ((m : ℝ) + 1) ^ k) := by
+  simpa using (summable_nat_add_iff 1).2 (Real.summable_one_div_nat_pow.2 hk)
 
 lemma Z2_nonneg : 0 ≤ Z2 := tsum_nonneg (fun m => by positivity)
+
+lemma K_nonneg : 0 ≤ K := by
+  unfold K
+  linarith [Z2_nonneg]
+
+lemma Z_pos : 0 < Z :=
+  (summ 3 (by norm_num)).tsum_pos (fun _ => by positivity) 0 (by positivity)
 
 lemma nat_swap (m : ℕ) :
     ∑ j ∈ range (m + 1), σ 2 j = ∑ e ∈ Ioc 0 m, ∑ q ∈ Ioc 0 (m / e), q ^ 2 := by
@@ -182,8 +124,7 @@ lemma S_eq (m : ℕ) : S m = ∑ i ∈ range m, (((m / (i + 1) : ℕ) : ℝ) ^ 3
   congr 1
 
 lemma t_le (m i : ℕ) : ((m / (i + 1) : ℕ) : ℝ) ≤ (m : ℝ) / ((i : ℝ) + 1) := by
-  have := Nat.cast_div_le (α := ℝ) (m := m) (n := i + 1)
-  simpa using this
+  simpa using Nat.cast_div_le (α := ℝ) (m := m) (n := i + 1)
 
 lemma t_gt (m i : ℕ) : (m : ℝ) / ((i : ℝ) + 1) - 1 < ((m / (i + 1) : ℕ) : ℝ) := by
   have h := Nat.lt_floor_add_one ((m : ℝ) / ((i + 1 : ℕ) : ℝ))
@@ -192,52 +133,39 @@ lemma t_gt (m i : ℕ) : (m : ℝ) / ((i : ℝ) + 1) - 1 < ((m / (i + 1) : ℕ) 
   linarith
 
 lemma P3_le (m : ℕ) : ∑ i ∈ range m, 1 / ((i : ℝ) + 1) ^ 3 ≤ Z :=
-  summ3.sum_le_tsum _ (fun i _ => by positivity)
+  (summ 3 (by norm_num)).sum_le_tsum _ (fun i _ => by positivity)
 
 lemma P2_le (m : ℕ) : ∑ i ∈ range m, 1 / ((i : ℝ) + 1) ^ 2 ≤ Z2 :=
-  summ2.sum_le_tsum _ (fun i _ => by positivity)
+  (summ 2 (by norm_num)).sum_le_tsum _ (fun i _ => by positivity)
 
-lemma P1_le (m : ℕ) : ∑ i ∈ range m, 1 / ((i : ℝ) + 1) ≤ m := by
-  calc ∑ i ∈ range m, 1 / ((i : ℝ) + 1) ≤ ∑ i ∈ range m, (1 : ℝ) := by
-        refine Finset.sum_le_sum fun i _ => ?_
-        rw [div_le_one (by positivity)]
-        have : (0 : ℝ) ≤ i := by positivity
-        linarith
-    _ = m := by simp
+lemma P1_le (m : ℕ) : ∑ i ∈ range m, 1 / ((i : ℝ) + 1) ≤ m :=
+  (sum_le_sum fun i _ => div_le_one_of_le₀ (by simp) (by positivity)).trans_eq (by simp)
 
 lemma tail_pt (m i : ℕ) :
-    1 / (((i + m : ℕ) : ℝ) + 1) ^ 3 ≤ 1 / ((m : ℝ) + 1) * (1 / ((i : ℝ) + 1) ^ 2) := by
+    ((m : ℝ) + 1) * (1 / (((i + m : ℕ) : ℝ) + 1) ^ 3) ≤ 1 / ((i : ℝ) + 1) ^ 2 := by
+  have hX : (0 : ℝ) < (((i + m : ℕ) : ℝ) + 1) ^ 3 := by positivity
+  rw [mul_one_div, div_le_div_iff₀ hX (by positivity)]
   push_cast
-  have hi : (0 : ℝ) ≤ i := by positivity
-  have hm : (0 : ℝ) ≤ m := by positivity
-  rw [one_div_mul_one_div]
-  apply one_div_le_one_div_of_le (by positivity)
-  have h1 : ((m : ℝ) + 1) ≤ (i : ℝ) + m + 1 := by linarith
-  have h2 : ((i : ℝ) + 1) ^ 2 ≤ ((i : ℝ) + m + 1) ^ 2 := by
-    apply pow_le_pow_left₀ (by positivity); linarith
-  calc ((m : ℝ) + 1) * ((i : ℝ) + 1) ^ 2 ≤ ((i : ℝ) + m + 1) * ((i : ℝ) + m + 1) ^ 2 := by
-        apply mul_le_mul h1 h2 (by positivity) (by positivity)
-    _ = ((i : ℝ) + m + 1) ^ 3 := by ring
+  nlinarith [mul_nonneg (Nat.cast_nonneg i) (sq_nonneg ((i : ℝ) + 1)),
+    mul_nonneg (Nat.cast_nonneg m) (sq_nonneg ((i : ℝ) + 1)),
+    mul_nonneg (by positivity : (0 : ℝ) ≤ (i : ℝ) + 1) (sq_nonneg (m : ℝ)),
+    (by positivity : (0 : ℝ) ≤ (m : ℝ) ^ 3)]
 
-lemma P3_ge (m : ℕ) : Z - Z2 / ((m : ℝ) + 1) ≤ ∑ i ∈ range m, 1 / ((i : ℝ) + 1) ^ 3 := by
-  have h := summ3.sum_add_tsum_nat_add m
-  have hs : Summable (fun i : ℕ => 1 / (((i + m : ℕ) : ℝ) + 1) ^ 3) :=
-    (summable_nat_add_iff m).2 summ3
-  have ht : ∑' i : ℕ, 1 / (((i + m : ℕ) : ℝ) + 1) ^ 3 ≤ Z2 / ((m : ℝ) + 1) := by
-    calc ∑' i : ℕ, 1 / (((i + m : ℕ) : ℝ) + 1) ^ 3
-        ≤ ∑' i : ℕ, 1 / ((m : ℝ) + 1) * (1 / ((i : ℝ) + 1) ^ 2) :=
-          hs.tsum_le_tsum (tail_pt m) (summ2.mul_left _)
-      _ = Z2 / ((m : ℝ) + 1) := by rw [tsum_mul_left, Z2]; ring
-  have hZ : Z = ∑' m : ℕ, 1 / ((m : ℝ) + 1) ^ 3 := rfl
-  have h' : Z = ∑ i ∈ range m, 1 / ((i : ℝ) + 1) ^ 3 +
-      ∑' i : ℕ, 1 / (((i + m : ℕ) : ℝ) + 1) ^ 3 := by
-    rw [hZ, ← h]
-  linarith
+lemma P3_ge (m : ℕ) : ((m : ℝ) + 1) * (Z - ∑ i ∈ range m, 1 / ((i : ℝ) + 1) ^ 3) ≤ Z2 := by
+  have h : Z = ∑ i ∈ range m, 1 / ((i : ℝ) + 1) ^ 3 + ∑' i : ℕ, 1 / (((i + m : ℕ) : ℝ) + 1) ^ 3 :=
+    ((summ 3 (by norm_num)).sum_add_tsum_nat_add m).symm
+  have ht := (((summable_nat_add_iff m).2 (summ 3 (by norm_num))).mul_left ((m : ℝ) + 1)).tsum_le_tsum
+    (tail_pt m) (summ 2 (by norm_num))
+  rw [tsum_mul_left] at ht
+  have e : Z - ∑ i ∈ range m, 1 / ((i : ℝ) + 1) ^ 3 = ∑' i : ℕ, 1 / (((i + m : ℕ) : ℝ) + 1) ^ 3 := by
+    linarith
+  rw [e]
+  exact ht
 
 lemma F_upper (t : ℝ) (x : ℝ) (h0 : 0 ≤ t) (h : t ≤ x) :
     t ^ 3 / 3 + t ^ 2 / 2 + t / 6 ≤ x ^ 3 / 3 + x ^ 2 / 2 + x / 6 := by
-  have h3 : t ^ 3 ≤ x ^ 3 := pow_le_pow_left₀ h0 h 3
-  have h2 : t ^ 2 ≤ x ^ 2 := pow_le_pow_left₀ h0 h 2
+  have := pow_le_pow_left₀ h0 h 3
+  have := pow_le_pow_left₀ h0 h 2
   linarith
 
 lemma F_lower (t : ℝ) (x : ℝ) (h0 : 0 ≤ t) (h : x - 1 < t) :
@@ -249,258 +177,165 @@ lemma F_lower (t : ℝ) (x : ℝ) (h0 : 0 ≤ t) (h : x - 1 < t) :
     nlinarith
   · nlinarith
 
-lemma S_upper (m : ℕ) : S m ≤ Z * (m : ℝ) ^ 3 / 3 + K * (m : ℝ) ^ 2 := by
+lemma F_bd (t x : ℝ) (h0 : 0 ≤ t) (h : x - 1 < t) (h' : t ≤ x) :
+    |t ^ 3 / 3 + t ^ 2 / 2 + t / 6 - x ^ 3 / 3| ≤ x ^ 2 + x := by
+  have := F_upper t x h0 h'
+  have := F_lower t x h0 h
+  rw [abs_le]
+  constructor <;> nlinarith [sq_nonneg x, h0.trans h']
+
+lemma S_bd (m : ℕ) : |S m - Z / 3 * (m : ℝ) ^ 3| ≤ K * (m : ℝ) ^ 2 := by
   have hm : (0 : ℝ) ≤ m := by positivity
-  have h1 : S m ≤ ∑ i ∈ range m, (((m : ℝ) / ((i : ℝ) + 1)) ^ 3 / 3 +
-      ((m : ℝ) / ((i : ℝ) + 1)) ^ 2 / 2 + ((m : ℝ) / ((i : ℝ) + 1)) / 6) := by
-    rw [S_eq]
-    exact Finset.sum_le_sum fun i _ => F_upper _ _ (by positivity) (t_le m i)
-  have h2 : ∑ i ∈ range m, (((m : ℝ) / ((i : ℝ) + 1)) ^ 3 / 3 +
-      ((m : ℝ) / ((i : ℝ) + 1)) ^ 2 / 2 + ((m : ℝ) / ((i : ℝ) + 1)) / 6) =
-      (m : ℝ) ^ 3 / 3 * ∑ i ∈ range m, 1 / ((i : ℝ) + 1) ^ 3 +
-      (m : ℝ) ^ 2 / 2 * ∑ i ∈ range m, 1 / ((i : ℝ) + 1) ^ 2 +
-      (m : ℝ) / 6 * ∑ i ∈ range m, 1 / ((i : ℝ) + 1) := by
-    rw [Finset.mul_sum, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib,
-      ← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    have : (i : ℝ) + 1 ≠ 0 := by positivity
-    field_simp
-  have a3 := mul_le_mul_of_nonneg_left (P3_le m) (by positivity : (0 : ℝ) ≤ (m : ℝ) ^ 3 / 3)
-  have a2 := mul_le_mul_of_nonneg_left (P2_le m) (by positivity : (0 : ℝ) ≤ (m : ℝ) ^ 2 / 2)
-  have a1 := mul_le_mul_of_nonneg_left (P1_le m) (by positivity : (0 : ℝ) ≤ (m : ℝ) / 6)
+  have h1 : |S m - ∑ i ∈ range m, ((m : ℝ) / ((i : ℝ) + 1)) ^ 3 / 3| ≤
+      ∑ i ∈ range m, (((m : ℝ) / ((i : ℝ) + 1)) ^ 2 + (m : ℝ) / ((i : ℝ) + 1)) := by
+    rw [S_eq, ← sum_sub_distrib]
+    refine (abs_sum_le_sum_abs _ _).trans (sum_le_sum fun i _ => ?_)
+    exact F_bd _ _ (by positivity) (t_gt m i) (t_le m i)
+  have h2 : ∑ i ∈ range m, (((m : ℝ) / ((i : ℝ) + 1)) ^ 2 + (m : ℝ) / ((i : ℝ) + 1)) =
+      (m : ℝ) ^ 2 * ∑ i ∈ range m, 1 / ((i : ℝ) + 1) ^ 2 +
+        (m : ℝ) * ∑ i ∈ range m, 1 / ((i : ℝ) + 1) := by
+    simp only [mul_sum, ← sum_add_distrib]
+    exact sum_congr rfl fun i _ => by
+      field_simp
+  have h3 : ∑ i ∈ range m, ((m : ℝ) / ((i : ℝ) + 1)) ^ 3 / 3 =
+      (m : ℝ) ^ 3 / 3 * ∑ i ∈ range m, 1 / ((i : ℝ) + 1) ^ 3 := by
+    rw [mul_sum]
+    exact sum_congr rfl fun i _ => by
+      field_simp
+  have hP1 := mul_le_mul_of_nonneg_left (P1_le m) hm
+  have hP2 := mul_le_mul_of_nonneg_left (P2_le m) (sq_nonneg (m : ℝ))
+  have hP3 := mul_le_mul_of_nonneg_left (P3_ge m) (sq_nonneg (m : ℝ))
+  have hP3' := P3_le m
   have hZ2 := Z2_nonneg
-  have hm2 : (0 : ℝ) ≤ (m : ℝ) ^ 2 * Z2 := by positivity
-  rw [K]
-  nlinarith
+  rw [h3, h2] at h1
+  obtain ⟨h1a, h1b⟩ := abs_le.1 h1
+  rw [K, abs_le]
+  constructor <;> nlinarith [mul_nonneg (sq_nonneg (m : ℝ)) (sub_nonneg.2 hP3'),
+    mul_nonneg (pow_nonneg hm 3) (sub_nonneg.2 hP3'), mul_nonneg hZ2 (sq_nonneg (m : ℝ)),
+    sq_nonneg (m : ℝ)]
 
-lemma S_lower (m : ℕ) : Z * (m : ℝ) ^ 3 / 3 - K * (m : ℝ) ^ 2 ≤ S m := by
-  have hm : (0 : ℝ) ≤ m := by positivity
-  have h1 : ∑ i ∈ range m, (((m : ℝ) / ((i : ℝ) + 1)) ^ 3 / 3 -
-      ((m : ℝ) / ((i : ℝ) + 1)) ^ 2) ≤ S m := by
-    rw [S_eq]
-    exact Finset.sum_le_sum fun i _ => F_lower _ _ (by positivity) (t_gt m i)
-  have h2 : ∑ i ∈ range m, (((m : ℝ) / ((i : ℝ) + 1)) ^ 3 / 3 -
-      ((m : ℝ) / ((i : ℝ) + 1)) ^ 2) =
-      (m : ℝ) ^ 3 / 3 * ∑ i ∈ range m, 1 / ((i : ℝ) + 1) ^ 3 -
-      (m : ℝ) ^ 2 * ∑ i ∈ range m, 1 / ((i : ℝ) + 1) ^ 2 := by
-    rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_sub_distrib]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    have : (i : ℝ) + 1 ≠ 0 := by positivity
-    field_simp
-  have a3 := mul_le_mul_of_nonneg_left (P3_ge m) (by positivity : (0 : ℝ) ≤ (m : ℝ) ^ 3 / 3)
-  have a2 := mul_le_mul_of_nonneg_left (P2_le m) (by positivity : (0 : ℝ) ≤ (m : ℝ) ^ 2)
-  have hZ2 := Z2_nonneg
-  have hq : (m : ℝ) ^ 3 / 3 * (Z2 / ((m : ℝ) + 1)) ≤ (m : ℝ) ^ 2 * Z2 / 3 := by
-    rw [mul_div_assoc', div_le_iff₀ (by positivity)]
-    have : (0 : ℝ) ≤ (m : ℝ) ^ 2 * Z2 := by positivity
-    nlinarith
-  have hm2 : (0 : ℝ) ≤ (m : ℝ) ^ 2 * Z2 := by positivity
-  rw [K]
-  nlinarith
-
-lemma Z_pos : 0 < Z :=
-  summ3.tsum_pos (fun _ => by positivity) 0 (by positivity)
-
-lemma K_nonneg : 0 ≤ K := by
-  rw [K]; linarith [Z2_nonneg]
-
-lemma isEquivalent_of_bound (u : ℕ → ℝ) (b C : ℝ) (hb : b ≠ 0)
-    (h : ∀ n : ℕ, |u n - b * (n : ℝ) ^ 6| ≤ C * ((n : ℝ) + 1) ^ 5) :
-    Asymptotics.IsEquivalent atTop u (fun n : ℕ => b * (n : ℝ) ^ 6) := by
-  have h1 : (u - fun n : ℕ => b * (n : ℝ) ^ 6) =O[atTop] (fun n : ℕ => ((n : ℝ) + 1) ^ 5) := by
-    refine Asymptotics.IsBigO.of_bound C (Eventually.of_forall fun n => ?_)
-    have hp : (0 : ℝ) ≤ ((n : ℝ) + 1) ^ 5 := by positivity
-    simp only [Pi.sub_apply, Real.norm_eq_abs]
-    rw [abs_of_nonneg hp]
-    exact h n
-  have h2 : (fun n : ℕ => ((n : ℝ) + 1) ^ 5) =O[atTop] (fun n : ℕ => (n : ℝ) ^ 5) := by
-    refine Asymptotics.IsBigO.of_bound 32 ?_
-    filter_upwards [eventually_ge_atTop 1] with n hn
-    have hn' : (1 : ℝ) ≤ n := by exact_mod_cast hn
-    have hp : (0 : ℝ) ≤ ((n : ℝ) + 1) ^ 5 := by positivity
-    have hq : (0 : ℝ) ≤ (n : ℝ) ^ 5 := by positivity
-    rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_of_nonneg hp, abs_of_nonneg hq]
-    have : (n : ℝ) + 1 ≤ 2 * n := by linarith
-    calc ((n : ℝ) + 1) ^ 5 ≤ (2 * (n : ℝ)) ^ 5 := pow_le_pow_left₀ (by positivity) this 5
-      _ = 32 * (n : ℝ) ^ 5 := by ring
-  have h3 : (fun n : ℕ => (n : ℝ) ^ 5) =o[atTop] (fun n : ℕ => (n : ℝ) ^ 6) :=
-    (Asymptotics.isLittleO_pow_pow_atTop_of_lt (𝕜 := ℝ) (by norm_num : 5 < 6)).comp_tendsto
-      tendsto_natCast_atTop_atTop
-  have h4 : (fun n : ℕ => (n : ℝ) ^ 6) =O[atTop] (fun n : ℕ => b * (n : ℝ) ^ 6) :=
-    Asymptotics.isBigO_self_const_mul hb _ _
-  exact (h1.trans h2).trans_isLittleO (h3.trans_isBigO h4)
-
-lemma cast_sub_le (N i : ℕ) : ((N - i : ℕ) : ℝ) ≤ (N : ℝ) := by
-  exact_mod_cast Nat.sub_le N i
-
-lemma cast_sub_sq_le (N i : ℕ) : ((N - i : ℕ) : ℝ) ^ 2 ≤ (N : ℝ) ^ 2 :=
-  pow_le_pow_left₀ (Nat.cast_nonneg _) (cast_sub_le N i) 2
-
-/-- pointwise upper bound for `S` with an `N^2` error. -/
-lemma S_upper' (N i : ℕ) :
-    S (N - i) ≤ Z / 3 * ((N - i : ℕ) : ℝ) ^ 3 + K * (N : ℝ) ^ 2 := by
-  have h := S_upper (N - i)
-  have h2 := mul_le_mul_of_nonneg_left (cast_sub_sq_le N i) K_nonneg
-  linarith
-
-/-- pointwise lower bound for `S` with an `N^2` error. -/
-lemma S_lower' (N i : ℕ) :
-    Z / 3 * ((N - i : ℕ) : ℝ) ^ 3 - K * (N : ℝ) ^ 2 ≤ S (N - i) := by
-  have h := S_lower (N - i)
-  have h2 := mul_le_mul_of_nonneg_left (cast_sub_sq_le N i) K_nonneg
-  linarith
-
-/-- the weighted sum `E`. -/
-noncomputable def E (N : ℕ) : ℝ := ∑ i ∈ range (N + 1), s i * ((N - i : ℕ) : ℝ) ^ 3
-
-/-- the convolution `DD`. -/
-noncomputable def DD (N : ℕ) : ℝ := ∑ i ∈ range (N + 1), s i * S (N - i)
-
-/-- the weighted sum `Q`. -/
-noncomputable def Q (N : ℕ) : ℝ := ∑ t ∈ range (N + 1), w t * ((N - t : ℕ) : ℝ) ^ 3
-
-lemma DD_upper (N : ℕ) : DD N ≤ Z / 3 * E N + K * (N : ℝ) ^ 2 * S N := by
-  unfold DD E
-  rw [S, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
-  apply Finset.sum_le_sum
-  intro i _
-  have h := mul_le_mul_of_nonneg_left (S_upper' N i) (s_nonneg i)
-  linarith
-
-lemma DD_lower (N : ℕ) : Z / 3 * E N - K * (N : ℝ) ^ 2 * S N ≤ DD N := by
-  unfold DD E
-  rw [S, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_sub_distrib]
-  apply Finset.sum_le_sum
-  intro i _
-  have h := mul_le_mul_of_nonneg_left (S_lower' N i) (s_nonneg i)
-  linarith
-
-lemma E_upper (N : ℕ) : E N ≤ Z / 3 * Q N + K * (N : ℝ) ^ 5 := by
-  have hw : ∑ t ∈ range (N + 1), w t * (K * (N : ℝ) ^ 2) = K * (N : ℝ) ^ 5 := by
-    rw [← Finset.sum_mul, sum_w]; ring
-  unfold E Q
-  rw [E_eq, ← hw, Finset.mul_sum, ← Finset.sum_add_distrib]
-  apply Finset.sum_le_sum
-  intro t _
-  have h := mul_le_mul_of_nonneg_left (S_upper' N t) (w_nonneg t)
-  linarith
-
-lemma E_lower (N : ℕ) : Z / 3 * Q N - K * (N : ℝ) ^ 5 ≤ E N := by
-  have hw : ∑ t ∈ range (N + 1), w t * (K * (N : ℝ) ^ 2) = K * (N : ℝ) ^ 5 := by
-    rw [← Finset.sum_mul, sum_w]; ring
-  unfold E Q
-  rw [E_eq, ← hw, Finset.mul_sum, ← Finset.sum_sub_distrib]
-  apply Finset.sum_le_sum
-  intro t _
-  have h := mul_le_mul_of_nonneg_left (S_lower' N t) (w_nonneg t)
-  linarith
+lemma S_bdN (N m : ℕ) (hm : m ≤ N) : |S m - Z / 3 * (m : ℝ) ^ 3| ≤ K * (N : ℝ) ^ 2 :=
+  (S_bd m).trans (mul_le_mul_of_nonneg_left
+    (pow_le_pow_left₀ (Nat.cast_nonneg _) (by exact_mod_cast hm : (m : ℝ) ≤ N) 2) K_nonneg)
 
 lemma S_N_upper (N : ℕ) (hN : 1 ≤ (N : ℝ)) : S N ≤ (Z / 3 + K) * (N : ℝ) ^ 3 := by
-  have h := S_upper N
-  have h2 : (N : ℝ) ^ 2 ≤ (N : ℝ) ^ 3 := pow_le_pow_right₀ hN (by norm_num)
-  have h3 := mul_le_mul_of_nonneg_left h2 K_nonneg
+  have h := mul_le_mul_of_nonneg_left (pow_le_pow_right₀ hN (by norm_num : 2 ≤ 3)) K_nonneg
+  have := (abs_le.1 (S_bd N)).2
   linarith
 
-lemma S_N_nonneg (N : ℕ) : 0 ≤ S N := Finset.sum_nonneg (fun j _ => s_nonneg j)
+lemma wsum (a : ℕ → ℝ) (ha : ∀ i, 0 ≤ a i) (N : ℕ) (c B : ℝ)
+    (hB : ∀ m ≤ N, |S m - c * (m : ℝ) ^ 3| ≤ B) :
+    |∑ i ∈ range (N + 1), a i * S (N - i) - c * ∑ i ∈ range (N + 1), a i * ((N - i : ℕ) : ℝ) ^ 3|
+      ≤ (∑ i ∈ range (N + 1), a i) * B := by
+  have e : ∑ i ∈ range (N + 1), a i * S (N - i) - c * ∑ i ∈ range (N + 1), a i * ((N - i : ℕ) : ℝ) ^ 3
+      = ∑ i ∈ range (N + 1), a i * (S (N - i) - c * ((N - i : ℕ) : ℝ) ^ 3) := by
+    rw [mul_sum, ← sum_sub_distrib]
+    exact sum_congr rfl fun i _ => by ring
+  rw [e, sum_mul]
+  refine (abs_sum_le_sum_abs _ _).trans (sum_le_sum fun i _ => ?_)
+  rw [abs_mul, abs_of_nonneg (ha i)]
+  exact mul_le_mul_of_nonneg_left (hB _ (Nat.sub_le N i)) (ha i)
 
-lemma DD_close (N : ℕ) (hN : 1 ≤ (N : ℝ)) :
-    |DD N - (Z / 3) ^ 2 * Q N| ≤ (2 * (Z / 3) * K + K ^ 2) * (N : ℝ) ^ 5 := by
+lemma E_close (N : ℕ) : |E N - Z / 3 * Q N| ≤ K * (N : ℝ) ^ 5 := by
+  have h := wsum w w_nonneg N (Z / 3) (K * (N : ℝ) ^ 2) (fun m hm => S_bdN N m hm)
+  rw [sum_w, ← E_eq] at h
+  unfold Q
+  exact h.trans_eq (by ring)
+
+lemma DD_main (N : ℕ) (hN : 1 ≤ (N : ℝ)) :
+    |DD N - Z ^ 2 / 180 * (N : ℝ) ^ 6| ≤
+      (K * (Z / 3 + K) + Z / 3 * K + (Z / 3) ^ 2) * (N : ℝ) ^ 5 := by
   have hc : 0 ≤ Z / 3 := by have := Z_pos; positivity
-  have hK := K_nonneg
-  have hS := S_N_upper N hN
-  have hS0 := S_N_nonneg N
-  have hu := DD_upper N
-  have hl := DD_lower N
-  have heu := mul_le_mul_of_nonneg_left (E_upper N) hc
-  have hel := mul_le_mul_of_nonneg_left (E_lower N) hc
-  have hKN : 0 ≤ K * (N : ℝ) ^ 2 := by positivity
-  have hb := mul_le_mul_of_nonneg_left hS hKN
-  have hb0 := mul_nonneg hKN hS0
-  have hb' : K * (N : ℝ) ^ 2 * ((Z / 3 + K) * (N : ℝ) ^ 3)
-      = (Z / 3 * K + K ^ 2) * (N : ℝ) ^ 5 := by ring
-  have e1 : Z / 3 * (Z / 3 * Q N + K * (N : ℝ) ^ 5)
-      = (Z / 3) ^ 2 * Q N + Z / 3 * K * (N : ℝ) ^ 5 := by ring
-  have e2 : Z / 3 * (Z / 3 * Q N - K * (N : ℝ) ^ 5)
-      = (Z / 3) ^ 2 * Q N - Z / 3 * K * (N : ℝ) ^ 5 := by ring
-  have e3 : (2 * (Z / 3) * K + K ^ 2) * (N : ℝ) ^ 5
-      = Z / 3 * K * (N : ℝ) ^ 5 + (Z / 3 * K + K ^ 2) * (N : ℝ) ^ 5 := by ring
-  rw [abs_sub_le_iff, e3]
-  constructor <;> linarith
-
-lemma Q_close (N : ℕ) (hN : 1 ≤ (N : ℝ)) :
-    |Q N - (N : ℝ) ^ 6 / 20| ≤ (N : ℝ) ^ 5 := by
-  have hQ : Q N - (N : ℝ) ^ 6 / 20 = - 3 * (N : ℝ) ^ 5 / 20 + (N : ℝ) ^ 4 / 4
-      - (N : ℝ) ^ 3 / 4 + (N : ℝ) ^ 2 / 5 - (N : ℝ) / 10 := by
-    unfold Q; rw [Q_eq]; ring
-  have h4 : (N : ℝ) ^ 4 ≤ (N : ℝ) ^ 5 := pow_le_pow_right₀ hN (by norm_num)
-  have h3 : (N : ℝ) ^ 3 ≤ (N : ℝ) ^ 5 := pow_le_pow_right₀ hN (by norm_num)
-  have h2 : (N : ℝ) ^ 2 ≤ (N : ℝ) ^ 5 := pow_le_pow_right₀ hN (by norm_num)
-  have h1 : (N : ℝ) ≤ (N : ℝ) ^ 5 := by
-    calc (N : ℝ) = (N : ℝ) ^ 1 := (pow_one _).symm
-      _ ≤ (N : ℝ) ^ 5 := pow_le_pow_right₀ hN (by norm_num)
-  have h0 : (0 : ℝ) ≤ N := by positivity
-  have h3' : (0 : ℝ) ≤ (N : ℝ) ^ 3 := by positivity
-  have h4' : (0 : ℝ) ≤ (N : ℝ) ^ 4 := by positivity
-  have h2' : (0 : ℝ) ≤ (N : ℝ) ^ 2 := by positivity
-  have h5' : (0 : ℝ) ≤ (N : ℝ) ^ 5 := by positivity
-  rw [hQ, abs_le]
-  constructor <;> linarith
+  have h1 : |DD N - Z / 3 * E N| ≤ (∑ i ∈ range (N + 1), s i) * (K * (N : ℝ) ^ 2) :=
+    wsum s s_nonneg N (Z / 3) (K * (N : ℝ) ^ 2) (fun m hm => S_bdN N m hm)
+  have hS : ∑ i ∈ range (N + 1), s i ≤ (Z / 3 + K) * (N : ℝ) ^ 3 := S_N_upper N hN
+  have h4 : (∑ i ∈ range (N + 1), s i) * (K * (N : ℝ) ^ 2) ≤
+      (Z / 3 + K) * (N : ℝ) ^ 3 * (K * (N : ℝ) ^ 2) :=
+    mul_le_mul_of_nonneg_right hS (mul_nonneg K_nonneg (by positivity))
+  have h2 : |Z / 3 * E N - Z / 3 * (Z / 3 * Q N)| ≤ Z / 3 * (K * (N : ℝ) ^ 5) := by
+    rw [← mul_sub, abs_mul, abs_of_nonneg hc]
+    exact mul_le_mul_of_nonneg_left (E_close N) hc
+  have h3 : |Z / 3 * (Z / 3 * Q N) - Z ^ 2 / 180 * (N : ℝ) ^ 6| ≤ (Z / 3) ^ 2 * (N : ℝ) ^ 5 := by
+    rw [show Z / 3 * (Z / 3 * Q N) - Z ^ 2 / 180 * (N : ℝ) ^ 6
+      = (Z / 3) ^ 2 * (Q N - (N : ℝ) ^ 6 / 20) by ring, abs_mul, abs_of_nonneg (by positivity)]
+    exact mul_le_mul_of_nonneg_left (Q_close N hN) (by positivity)
+  have t1 := abs_sub_le (DD N) (Z / 3 * E N) (Z ^ 2 / 180 * (N : ℝ) ^ 6)
+  have t2 := abs_sub_le (Z / 3 * E N) (Z / 3 * (Z / 3 * Q N)) (Z ^ 2 / 180 * (N : ℝ) ^ 6)
+  linarith
 
 lemma shift_close (x : ℝ) (hx : 0 ≤ x) : |(x + 1) ^ 6 - x ^ 6| ≤ 6 * (x + 1) ^ 5 := by
-  have h1 : 0 ≤ (x + 1) ^ 6 - x ^ 6 := by
-    have : x ^ 6 ≤ (x + 1) ^ 6 := pow_le_pow_left₀ hx (by linarith) 6
-    linarith
-  rw [abs_of_nonneg h1]
-  have e : 6 * (x + 1) ^ 5 - ((x + 1) ^ 6 - x ^ 6)
-      = 15 * x ^ 4 + 40 * x ^ 3 + 45 * x ^ 2 + 24 * x + 5 := by ring
-  have : 0 ≤ 15 * x ^ 4 + 40 * x ^ 3 + 45 * x ^ 2 + 24 * x + 5 := by positivity
-  linarith
+  have := pow_le_pow_left₀ hx (show x ≤ x + 1 by linarith) 6
+  rw [abs_le]
+  constructor <;> nlinarith [pow_nonneg hx 2, pow_nonneg hx 3, pow_nonneg hx 4, pow_nonneg hx 5,
+    pow_nonneg (by linarith : (0 : ℝ) ≤ x + 1) 5]
 
-lemma main_bound : ∃ C : ℝ, ∀ n : ℕ,
+lemma a_cast (k : ℕ) :
+    ((OMA.S_oeis_a175705.a k : ℕ) : ℝ) = ∑ i ∈ range (k + 1), s i * s (k + 1 - i) := by
+  unfold OMA.S_oeis_a175705.a
+  push_cast
+  have hI : Ico (0 + 1) (k + 1) = Icc 1 k := by
+    ext j
+    simp only [mem_Ico, mem_Icc]
+    omega
+  rw [range_eq_Ico, sum_eq_sum_Ico_succ_bot (by omega), s_zero, zero_mul, zero_add, hI]
+  rfl
+
+lemma psum_eq (n : ℕ) :
+    ((∑ k ∈ Icc 1 n, OMA.S_oeis_a175705.a k : ℕ) : ℝ) =
+      ∑ i ∈ range (n + 2), s i * S (n + 1 - i) := by
+  induction n with
+  | zero =>
+    simp [sum_range_succ, s_zero, S_zero]
+  | succ n ih =>
+    rw [sum_Icc_succ_top (by omega), Nat.cast_add, ih, a_cast, sum_range_succ _ (n + 2),
+      show n + 1 + 1 - (n + 2) = 0 by omega, S_zero, mul_zero, add_zero, ← sum_add_distrib]
+    refine sum_congr rfl (fun i hi => ?_)
+    rw [mem_range] at hi
+    rw [show n + 1 + 1 - i = (n + 1 - i) + 1 by omega, S_succ]
+    ring
+
+lemma isEquivalent_of_bound (u : ℕ → ℝ) (b C : ℝ) (hb : b ≠ 0) (hC : 0 ≤ C)
+    (h : ∀ n : ℕ, |u n - b * (n : ℝ) ^ 6| ≤ C * ((n : ℝ) + 1) ^ 5) :
+    Asymptotics.IsEquivalent atTop u (fun n : ℕ => b * (n : ℝ) ^ 6) := by
+  have h1 : (u - fun n : ℕ => b * (n : ℝ) ^ 6) =O[atTop] (fun n : ℕ => (n : ℝ) ^ 5) := by
+    refine Asymptotics.IsBigO.of_bound (32 * C) ?_
+    filter_upwards [eventually_ge_atTop 1] with n hn
+    have hn' : (1 : ℝ) ≤ n := by exact_mod_cast hn
+    have h5 := mul_le_mul_of_nonneg_left
+      (pow_le_pow_left₀ (by positivity) (show (n : ℝ) + 1 ≤ 2 * n by linarith) 5) hC
+    simp only [Pi.sub_apply, Real.norm_eq_abs]
+    rw [abs_of_nonneg (by positivity : (0 : ℝ) ≤ (n : ℝ) ^ 5)]
+    linarith [h n]
+  exact h1.trans_isLittleO ((Asymptotics.isLittleO_pow_pow_atTop_of_lt (𝕜 := ℝ)
+    (by norm_num : 5 < 6)).comp_tendsto tendsto_natCast_atTop_atTop |>.trans_isBigO
+    (Asymptotics.isBigO_self_const_mul hb _ _))
+
+lemma main_bound : ∃ C : ℝ, 0 ≤ C ∧ ∀ n : ℕ,
     |((∑ k ∈ Icc 1 n, OMA.S_oeis_a175705.a k : ℕ) : ℝ) - Z ^ 2 / 180 * (n : ℝ) ^ 6|
       ≤ C * ((n : ℝ) + 1) ^ 5 := by
-  refine ⟨2 * (Z / 3) * K + K ^ 2 + (Z / 3) ^ 2 + 6 * ((Z / 3) ^ 2 / 20), fun n => ?_⟩
-  have hn0 : (0 : ℝ) ≤ n := Nat.cast_nonneg n
+  refine ⟨K * (Z / 3 + K) + Z / 3 * K + (Z / 3) ^ 2 + 6 * (Z ^ 2 / 180), ?_, fun n => ?_⟩
+  · have := K_nonneg
+    have := Z_pos
+    positivity
   have hN : (1 : ℝ) ≤ ((n + 1 : ℕ) : ℝ) := by push_cast; linarith
-  have hcast : ((n + 1 : ℕ) : ℝ) = (n : ℝ) + 1 := by push_cast; ring
-  have hP : ((∑ k ∈ Icc 1 n, OMA.S_oeis_a175705.a k : ℕ) : ℝ) = DD (n + 1) := by
-    rw [psum_eq]; rfl
-  have h1 := DD_close (n + 1) hN
-  have h2 := Q_close (n + 1) hN
-  have h3 := shift_close (n : ℝ) hn0
-  rw [hcast] at h1 h2
-  have hc2 : 0 ≤ (Z / 3) ^ 2 := by positivity
-  have h2' : |(Z / 3) ^ 2 * Q (n + 1) - (Z / 3) ^ 2 * (((n : ℝ) + 1) ^ 6 / 20)|
-      ≤ (Z / 3) ^ 2 * ((n : ℝ) + 1) ^ 5 := by
-    rw [← mul_sub, abs_mul, abs_of_nonneg hc2]
-    exact mul_le_mul_of_nonneg_left h2 hc2
-  have hc20 : 0 ≤ (Z / 3) ^ 2 / 20 := by positivity
-  have h3' : |(Z / 3) ^ 2 * (((n : ℝ) + 1) ^ 6 / 20) - Z ^ 2 / 180 * (n : ℝ) ^ 6|
-      ≤ 6 * ((Z / 3) ^ 2 / 20) * ((n : ℝ) + 1) ^ 5 := by
-    have e : (Z / 3) ^ 2 * (((n : ℝ) + 1) ^ 6 / 20) - Z ^ 2 / 180 * (n : ℝ) ^ 6
-        = (Z / 3) ^ 2 / 20 * (((n : ℝ) + 1) ^ 6 - (n : ℝ) ^ 6) := by ring
-    rw [e, abs_mul, abs_of_nonneg hc20]
-    calc (Z / 3) ^ 2 / 20 * |((n : ℝ) + 1) ^ 6 - (n : ℝ) ^ 6|
-        ≤ (Z / 3) ^ 2 / 20 * (6 * ((n : ℝ) + 1) ^ 5) := mul_le_mul_of_nonneg_left h3 hc20
-      _ = 6 * ((Z / 3) ^ 2 / 20) * ((n : ℝ) + 1) ^ 5 := by ring
+  have hP : ((∑ k ∈ Icc 1 n, OMA.S_oeis_a175705.a k : ℕ) : ℝ) = DD (n + 1) := psum_eq n
+  have h1 := DD_main (n + 1) hN
+  have h2 := shift_close (n : ℝ) (Nat.cast_nonneg n)
+  push_cast at h1
   rw [hP]
-  have t1 := abs_sub_le (DD (n + 1)) ((Z / 3) ^ 2 * Q (n + 1))
-    ((Z / 3) ^ 2 * (((n : ℝ) + 1) ^ 6 / 20))
-  have t2 := abs_sub_le (DD (n + 1)) ((Z / 3) ^ 2 * (((n : ℝ) + 1) ^ 6 / 20))
-    (Z ^ 2 / 180 * (n : ℝ) ^ 6)
-  have e4 : (2 * (Z / 3) * K + K ^ 2 + (Z / 3) ^ 2 + 6 * ((Z / 3) ^ 2 / 20))
-      * ((n : ℝ) + 1) ^ 5 = (2 * (Z / 3) * K + K ^ 2) * ((n : ℝ) + 1) ^ 5
-        + (Z / 3) ^ 2 * ((n : ℝ) + 1) ^ 5 + 6 * ((Z / 3) ^ 2 / 20) * ((n : ℝ) + 1) ^ 5 := by
-    ring
-  rw [e4]
+  have t := abs_sub_le (DD (n + 1)) (Z ^ 2 / 180 * ((n : ℝ) + 1) ^ 6) (Z ^ 2 / 180 * (n : ℝ) ^ 6)
+  have h3 : |Z ^ 2 / 180 * ((n : ℝ) + 1) ^ 6 - Z ^ 2 / 180 * (n : ℝ) ^ 6|
+      ≤ Z ^ 2 / 180 * (6 * ((n : ℝ) + 1) ^ 5) := by
+    rw [← mul_sub, abs_mul, abs_of_nonneg (by positivity)]
+    exact mul_le_mul_of_nonneg_left h2 (by positivity)
   linarith
 
 end OMA.P_oeis_a175705
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a175705.main := by
-  obtain ⟨C, hC⟩ := OMA.P_oeis_a175705.main_bound
+  obtain ⟨C, hC0, hC⟩ := OMA.P_oeis_a175705.main_bound
   have h := OMA.P_oeis_a175705.isEquivalent_of_bound _ (OMA.P_oeis_a175705.Z ^ 2 / 180) C
-    (by have := OMA.P_oeis_a175705.Z_pos; positivity) hC
+    (by have := OMA.P_oeis_a175705.Z_pos; positivity) hC0 hC
   refine h.congr_right ?_
   filter_upwards with n
   simp only [OMA.P_oeis_a175705.Z]
