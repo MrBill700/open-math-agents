@@ -37,33 +37,8 @@ open Finset OMA.S_oeis_a357825
 
 /-! ## L0: the ballot formula for the path counts -/
 
-private lemma b_zero (y : ℤ) : b 0 y = if y = 0 then 1 else 0 := by
-  rw [b]
-
-private lemma b_succ (x : ℕ) (y : ℤ) :
-    b (x + 1) y = if y < 0 ∨ ((x : ℤ) + 1) < y then 0 else b x (y - 1) + b x (y + 1) := by
-  rw [b]
-
-private lemma b_of_lt (x : ℕ) (y : ℤ) (h : (x : ℤ) < y) : b x y = 0 := by
-  cases x with
-  | zero =>
-    rw [b_zero, if_neg]
-    intro h0
-    rw [h0] at h
-    simp at h
-  | succ x =>
-    rw [b_succ, if_pos]
-    right
-    push_cast at h
-    exact h
-
-private lemma b_of_neg (x : ℕ) (y : ℤ) (h : y < 0) : b x y = 0 := by
-  cases x with
-  | zero =>
-    rw [b_zero, if_neg]
-    omega
-  | succ x =>
-    rw [b_succ, if_pos (Or.inl h)]
+private lemma b_eq_zero (x : ℕ) (y : ℤ) (h : (x : ℤ) < y ∨ y < 0) : b x y = 0 := by
+  cases x <;> simp only [b] <;> split_ifs <;> first | rfl | omega
 
 private lemma b_ballot (x : ℕ) :
     b x (x : ℤ) = 1 ∧
@@ -72,23 +47,23 @@ private lemma b_ballot (x : ℕ) :
   induction x with
   | zero =>
     refine ⟨?_, ?_⟩
-    · rw [b_zero]; simp
+    · rw [b]; simp
     · intro j hj
       omega
   | succ x ih =>
     obtain ⟨ihA, ihB⟩ := ih
     refine ⟨?_, ?_⟩
-    · rw [b_succ, if_neg (by push_cast; omega)]
+    · rw [b, if_neg (by push_cast; omega)]
       have h1 : ((x + 1 : ℕ) : ℤ) - 1 = (x : ℤ) := by push_cast; ring
-      rw [h1, ihA, b_of_lt x _ (by push_cast; omega)]
+      rw [h1, ihA, b_eq_zero _ _ (Or.inl (by push_cast; omega))]
     · intro j hj
       by_cases hb : 2 * (j + 1) = x + 2
-      · rw [b_of_neg _ _ (by push_cast; omega), zero_add]
+      · rw [b_eq_zero _ _ (Or.inr (by push_cast; omega)), zero_add]
         have hx : x + 1 = 2 * j + 1 := by omega
         rw [hx]
         exact (Nat.choose_symm_half j).symm
       · have hle : 2 * (j + 1) ≤ x + 1 := by omega
-        rw [b_succ, if_neg (by push_cast; omega)]
+        rw [b, if_neg (by push_cast; omega)]
         have e1 : ((x + 1 : ℕ) : ℤ) - 2 * ((j : ℤ) + 1) - 1 = (x : ℤ) - 2 * ((j : ℤ) + 1) := by
           push_cast; ring
         rw [e1]
@@ -117,9 +92,7 @@ private lemma a_eq (n : ℕ) :
   unfold a
   rw [Finset.sum_range_succ', add_comm]
   congr 1
-  · have h0 : (n : ℤ) - 2 * ((0 : ℕ) : ℤ) = (n : ℤ) := by simp
-    rw [h0, (b_ballot n).1]
-    simp
+  · simp [(b_ballot n).1]
   · refine Finset.sum_congr rfl fun k hk => ?_
     rw [mem_range] at hk
     have hB := (b_ballot n).2 k (by omega)
@@ -265,20 +238,22 @@ private lemma signed_sum {p : ℕ} (hp : p.Prime) (hp2 : 2 < p) (P : R) (hpP : (
 
 end alg
 
-/-! ## The ring `ZMod (p ^ 3)` -/
+/-! ## The ring `Z p` -/
 
-private def xi (p k : ℕ) : ZMod (p ^ 3) := ((k + 1 : ℕ) : ZMod (p ^ 3))⁻¹
+abbrev Z (p : ℕ) : Type := ZMod (p ^ 3)
 
-private lemma P_cube (p : ℕ) : (p : ZMod (p ^ 3)) ^ 3 = 0 := by
+private def xi (p k : ℕ) : Z p := ((k + 1 : ℕ) : Z p)⁻¹
+
+private lemma P_cube (p : ℕ) : (p : Z p) ^ 3 = 0 := by
   rw [← Nat.cast_pow, ZMod.natCast_self]
 
 private lemma unit_mul_inv {p : ℕ} (hp : p.Prime) {k : ℕ} (hk : k + 1 < p) :
-    ((k + 1 : ℕ) : ZMod (p ^ 3)) * xi p k = 1 := by
+    ((k + 1 : ℕ) : Z p) * xi p k = 1 := by
   unfold xi
   exact ZMod.coe_mul_inv_eq_one (k + 1)
     ((hp.coprime_iff_not_dvd.mpr (Nat.not_dvd_of_pos_of_lt (Nat.succ_pos k) hk)).symm.pow_right 3)
 
-private lemma two_cancel {p : ℕ} (hp : p.Prime) (hp2 : 2 < p) {t : ZMod (p ^ 3)}
+private lemma two_cancel {p : ℕ} (hp : p.Prime) (hp2 : 2 < p) {t : Z p}
     (h : 2 * t = 0) : t = 0 := by
   have hu := unit_mul_inv hp (k := 1) (by omega)
   push_cast at hu
@@ -286,8 +261,8 @@ private lemma two_cancel {p : ℕ} (hp : p.Prime) (hp2 : 2 < p) {t : ZMod (p ^ 3
 
 /-- L2 -/
 private lemma choose_eq {p : ℕ} (hp : p.Prime) (k : ℕ) (hk : k < p) :
-    (((2 * p - 1).choose k : ℕ) : ZMod (p ^ 3)) =
-      (-1) ^ k * Gs (p : ZMod (p ^ 3)) (xi p) k := by
+    (((2 * p - 1).choose k : ℕ) : Z p) =
+      (-1) ^ k * Gs (p : Z p) (xi p) k := by
   induction k with
   | zero => simp [Gs]
   | succ k ih =>
@@ -299,107 +274,107 @@ private lemma choose_eq {p : ℕ} (hp : p.Prime) (k : ℕ) (hk : k < p) :
     have hch' : (2 * p - 1).choose (k + 1) * (k + 1) + (2 * p - 1).choose k * (k + 1) =
         (2 * p - 1).choose k * (2 * p) := by
       rw [hch, ← mul_add, hsub]
-    have hZ : (((2 * p - 1).choose (k + 1) : ℕ) : ZMod (p ^ 3)) *
-          ((k + 1 : ℕ) : ZMod (p ^ 3)) +
-        (((2 * p - 1).choose k : ℕ) : ZMod (p ^ 3)) * ((k + 1 : ℕ) : ZMod (p ^ 3)) =
-        (((2 * p - 1).choose k : ℕ) : ZMod (p ^ 3)) * (2 * (p : ZMod (p ^ 3))) := by
-      exact_mod_cast congrArg (Nat.cast (R := ZMod (p ^ 3))) hch'
+    have hZ : (((2 * p - 1).choose (k + 1) : ℕ) : Z p) *
+          ((k + 1 : ℕ) : Z p) +
+        (((2 * p - 1).choose k : ℕ) : Z p) * ((k + 1 : ℕ) : Z p) =
+        (((2 * p - 1).choose k : ℕ) : Z p) * (2 * (p : Z p)) := by
+      exact_mod_cast congrArg (Nat.cast (R := Z p)) hch'
     have hu := unit_mul_inv hp hk
     rw [Gs_succ]
     rw [ih'] at hZ
     linear_combination (xi p k) * hZ -
-      ((((2 * p - 1).choose (k + 1) : ℕ) : ZMod (p ^ 3)) +
-        (-1) ^ k * Gs (p : ZMod (p ^ 3)) (xi p) k) * hu
+      ((((2 * p - 1).choose (k + 1) : ℕ) : Z p) +
+        (-1) ^ k * Gs (p : Z p) (xi p) k) * hu
 
 /-- Pairing `k + 1` with `p - (k + 1)`. -/
 private lemma refl_facts {p : ℕ} (hp : p.Prime) {k : ℕ} (hk : k + 1 < p) :
-    (p : ZMod (p ^ 3)) ^ 2 * xi p (p - 1 - 1 - k) = -((p : ZMod (p ^ 3)) ^ 2 * xi p k) ∧
-    (p : ZMod (p ^ 3)) * (xi p k + xi p (p - 1 - 1 - k)) =
-      -((p : ZMod (p ^ 3)) ^ 2 * xi p k ^ 2) ∧
-    (p : ZMod (p ^ 3)) ^ 2 * xi p (p - 1 - 1 - k) ^ 2 = (p : ZMod (p ^ 3)) ^ 2 * xi p k ^ 2 := by
+    (p : Z p) ^ 2 * xi p (p - 1 - 1 - k) = -((p : Z p) ^ 2 * xi p k) ∧
+    (p : Z p) * (xi p k + xi p (p - 1 - 1 - k)) =
+      -((p : Z p) ^ 2 * xi p k ^ 2) ∧
+    (p : Z p) ^ 2 * xi p (p - 1 - 1 - k) ^ 2 = (p : Z p) ^ 2 * xi p k ^ 2 := by
   have h3 := P_cube p
   have hy := unit_mul_inv hp hk
   have hz := unit_mul_inv hp (k := p - 1 - 1 - k) (by omega)
-  have hcast : ((p - 1 - 1 - k + 1 : ℕ) : ZMod (p ^ 3)) =
-      (p : ZMod (p ^ 3)) - ((k + 1 : ℕ) : ZMod (p ^ 3)) := by
+  have hcast : ((p - 1 - 1 - k + 1 : ℕ) : Z p) =
+      (p : Z p) - ((k + 1 : ℕ) : Z p) := by
     rw [eq_sub_iff_add_eq, ← Nat.cast_add]
     congr 1
     omega
   rw [hcast] at hz
-  have r1 : (p : ZMod (p ^ 3)) ^ 2 * xi p (p - 1 - 1 - k) =
-      -((p : ZMod (p ^ 3)) ^ 2 * xi p k) := by
+  have r1 : (p : Z p) ^ 2 * xi p (p - 1 - 1 - k) =
+      -((p : Z p) ^ 2 * xi p k) := by
     linear_combination (xi p k * xi p (p - 1 - 1 - k)) * h3 -
-      ((p : ZMod (p ^ 3)) ^ 2 * xi p (p - 1 - 1 - k)) * hy -
-      ((p : ZMod (p ^ 3)) ^ 2 * xi p k) * hz
+      ((p : Z p) ^ 2 * xi p (p - 1 - 1 - k)) * hy -
+      ((p : Z p) ^ 2 * xi p k) * hz
   refine ⟨r1, ?_, ?_⟩
-  · linear_combination (xi p k) * r1 - ((p : ZMod (p ^ 3)) * xi p k) * hz -
-      ((p : ZMod (p ^ 3)) * xi p (p - 1 - 1 - k)) * hy
+  · linear_combination (xi p k) * r1 - ((p : Z p) * xi p k) * hz -
+      ((p : Z p) * xi p (p - 1 - 1 - k)) * hy
   · linear_combination (xi p (p - 1 - 1 - k) - xi p k) * r1
 
 /-- L7 -/
 private lemma P_mul_Hs {p : ℕ} (hp : p.Prime) (hp2 : 2 < p)
-    (h6 : (p : ZMod (p ^ 3)) ^ 2 * Hq (xi p) (p - 1) = 0) :
-    (p : ZMod (p ^ 3)) * Hs (xi p) (p - 1) = 0 := by
+    (h6 : (p : Z p) ^ 2 * Hq (xi p) (p - 1) = 0) :
+    (p : Z p) * Hs (xi p) (p - 1) = 0 := by
   apply two_cancel hp hp2
   have hrefl : Hs (xi p) (p - 1) = ∑ k ∈ range (p - 1), xi p (p - 1 - 1 - k) := by
     unfold Hs
     exact (sum_range_reflect (xi p) (p - 1)).symm
-  calc (2 : ZMod (p ^ 3)) * ((p : ZMod (p ^ 3)) * Hs (xi p) (p - 1))
-      = (p : ZMod (p ^ 3)) *
+  calc (2 : Z p) * ((p : Z p) * Hs (xi p) (p - 1))
+      = (p : Z p) *
           (Hs (xi p) (p - 1) + ∑ k ∈ range (p - 1), xi p (p - 1 - 1 - k)) := by
         rw [← hrefl]; ring
-    _ = ∑ k ∈ range (p - 1), (p : ZMod (p ^ 3)) * (xi p k + xi p (p - 1 - 1 - k)) := by
+    _ = ∑ k ∈ range (p - 1), (p : Z p) * (xi p k + xi p (p - 1 - 1 - k)) := by
         unfold Hs
         rw [← sum_add_distrib, mul_sum]
-    _ = ∑ k ∈ range (p - 1), -((p : ZMod (p ^ 3)) ^ 2 * xi p k ^ 2) := by
+    _ = ∑ k ∈ range (p - 1), -((p : Z p) ^ 2 * xi p k ^ 2) := by
         refine sum_congr rfl fun k hk => ?_
         rw [mem_range] at hk
         exact (refl_facts hp (by omega)).2.1
-    _ = -((p : ZMod (p ^ 3)) ^ 2 * Hq (xi p) (p - 1)) := by
+    _ = -((p : Z p) ^ 2 * Hq (xi p) (p - 1)) := by
         unfold Hq
         rw [sum_neg_distrib, mul_sum]
     _ = 0 := by rw [h6, neg_zero]
 
 /-- L8 -/
 private lemma Psq_mul_Qs {p : ℕ} (hp : p.Prime) (hp2 : 2 < p) :
-    (p : ZMod (p ^ 3)) ^ 2 * Qs (xi p) (p - 1) = 0 := by
+    (p : Z p) ^ 2 * Qs (xi p) (p - 1) = 0 := by
   apply two_cancel hp hp2
   have hrefl : Qs (xi p) (p - 1) =
       ∑ k ∈ range (p - 1), (-1) ^ (p - 1 - 1 - k + 1) * xi p (p - 1 - 1 - k) ^ 2 := by
     unfold Qs
-    exact (sum_range_reflect (fun i => (-1 : ZMod (p ^ 3)) ^ (i + 1) * xi p i ^ 2) (p - 1)).symm
+    exact (sum_range_reflect (fun i => (-1 : Z p) ^ (i + 1) * xi p i ^ 2) (p - 1)).symm
   have hodd : Odd p := hp.odd_of_ne_two (by omega)
-  calc 2 * ((p : ZMod (p ^ 3)) ^ 2 * Qs (xi p) (p - 1))
-      = (p : ZMod (p ^ 3)) ^ 2 * Qs (xi p) (p - 1) +
-          (p : ZMod (p ^ 3)) ^ 2 *
+  calc 2 * ((p : Z p) ^ 2 * Qs (xi p) (p - 1))
+      = (p : Z p) ^ 2 * Qs (xi p) (p - 1) +
+          (p : Z p) ^ 2 *
             ∑ k ∈ range (p - 1), (-1) ^ (p - 1 - 1 - k + 1) * xi p (p - 1 - 1 - k) ^ 2 := by
         rw [← hrefl]; ring
     _ = ∑ k ∈ range (p - 1),
-          ((p : ZMod (p ^ 3)) ^ 2 * ((-1) ^ (k + 1) * xi p k ^ 2) +
-            (p : ZMod (p ^ 3)) ^ 2 *
+          ((p : Z p) ^ 2 * ((-1) ^ (k + 1) * xi p k ^ 2) +
+            (p : Z p) ^ 2 *
               ((-1) ^ (p - 1 - 1 - k + 1) * xi p (p - 1 - 1 - k) ^ 2)) := by
         unfold Qs
         rw [mul_sum, mul_sum, ← sum_add_distrib]
-    _ = ∑ k ∈ range (p - 1), (0 : ZMod (p ^ 3)) := by
+    _ = ∑ k ∈ range (p - 1), (0 : Z p) := by
         refine sum_congr rfl fun k hk => ?_
         rw [mem_range] at hk
         have r3 := (refl_facts hp (k := k) (by omega)).2.2
-        have hpk : (-1 : ZMod (p ^ 3)) ^ (p - 1 - 1 - k + 1) * (-1) ^ (k + 1) = -1 := by
+        have hpk : (-1 : Z p) ^ (p - 1 - 1 - k + 1) * (-1) ^ (k + 1) = -1 := by
           rw [← pow_add, show p - 1 - 1 - k + 1 + (k + 1) = p by omega]
           exact hodd.neg_one_pow
-        have hsq : ((-1 : ZMod (p ^ 3)) ^ (k + 1)) * ((-1) ^ (k + 1)) = 1 := by
+        have hsq : ((-1 : Z p) ^ (k + 1)) * ((-1) ^ (k + 1)) = 1 := by
           rw [← pow_add, ← two_mul, pow_mul]
           norm_num
-        have hsign : (-1 : ZMod (p ^ 3)) ^ (p - 1 - 1 - k + 1) = -(-1) ^ (k + 1) := by
-          linear_combination ((-1 : ZMod (p ^ 3)) ^ (k + 1)) * hpk -
-            ((-1 : ZMod (p ^ 3)) ^ (p - 1 - 1 - k + 1)) * hsq
+        have hsign : (-1 : Z p) ^ (p - 1 - 1 - k + 1) = -(-1) ^ (k + 1) := by
+          linear_combination ((-1 : Z p) ^ (k + 1)) * hpk -
+            ((-1 : Z p) ^ (p - 1 - 1 - k + 1)) * hsq
         rw [hsign]
-        linear_combination (-(-1 : ZMod (p ^ 3)) ^ (k + 1)) * r3
+        linear_combination (-(-1 : Z p) ^ (k + 1)) * r3
     _ = 0 := by simp
 
-private lemma cast_zero_imp {p : ℕ} (hp : p.Prime) (t : ZMod (p ^ 3))
+private lemma cast_zero_imp {p : ℕ} (hp : p.Prime) (t : Z p)
     (h : ZMod.castHom (dvd_pow_self p (by norm_num : (3 : ℕ) ≠ 0)) (ZMod p) t = 0) :
-    (p : ZMod (p ^ 3)) ^ 2 * t = 0 := by
+    (p : Z p) ^ 2 * t = 0 := by
   have : NeZero (p ^ 3) := ⟨pow_ne_zero 3 hp.ne_zero⟩
   rw [ZMod.castHom_apply, ZMod.cast_eq_val] at h
   obtain ⟨c, hc⟩ := (ZMod.natCast_eq_zero_iff _ _).mp h
@@ -409,31 +384,22 @@ private lemma cast_zero_imp {p : ℕ} (hp : p.Prime) (t : ZMod (p ^ 3))
 private lemma sum_inv_sq_zmod {p : ℕ} (hp : p.Prime) (h5 : 5 ≤ p) :
     ∑ k ∈ range (p - 1), (((k + 1 : ℕ) : ZMod p)⁻¹) ^ 2 = 0 := by
   have : Fact p.Prime := ⟨hp⟩
-  have hall : ∑ y : ZMod p, (y⁻¹) ^ 2 = 0 := by
-    have h1 : ∑ y : ZMod p, (y⁻¹) ^ 2 = ∑ y : ZMod p, y ^ 2 :=
-      Equiv.sum_comp (Equiv.inv (ZMod p)) (fun y => y ^ 2)
-    rw [h1]
-    exact FiniteField.sum_pow_lt_card_sub_one (ZMod p) 2 (by rw [ZMod.card]; omega)
-  have hbij : ∑ i ∈ range p, (((i : ℕ) : ZMod p)⁻¹) ^ 2 = ∑ y : ZMod p, (y⁻¹) ^ 2 := by
-    refine Finset.sum_nbij' (fun i => ((i : ℕ) : ZMod p)) (fun y => y.val) ?_ ?_ ?_ ?_ ?_
-    · intro i _; exact mem_univ _
-    · intro y _; exact mem_range.mpr (ZMod.val_lt y)
-    · intro i hi; exact ZMod.val_natCast_of_lt (mem_range.mp hi)
-    · intro y _; exact ZMod.natCast_zmod_val y
-    · intro i _; rfl
-  have hr : range p = range (p - 1 + 1) := by
-    congr 1
-    omega
+  have hall : ∑ y : ZMod p, (y⁻¹) ^ 2 = 0 :=
+    (Equiv.sum_comp (Equiv.inv _) fun y => y ^ 2).trans
+      (FiniteField.sum_pow_lt_card_sub_one _ 2 (by rw [ZMod.card]; omega))
+  have hbij : ∑ i ∈ range p, (((i : ℕ) : ZMod p)⁻¹) ^ 2 = ∑ y : ZMod p, (y⁻¹) ^ 2 :=
+    Finset.sum_nbij' (fun i => ((i : ℕ) : ZMod p)) (fun y => y.val) (fun _ _ => mem_univ _)
+      (fun y _ => mem_range.mpr (ZMod.val_lt y)) (fun i hi => ZMod.val_natCast_of_lt (mem_range.mp hi))
+      (fun y _ => ZMod.natCast_zmod_val y) fun _ _ => rfl
   have hsplit : ∑ i ∈ range p, (((i : ℕ) : ZMod p)⁻¹) ^ 2 =
       ∑ k ∈ range (p - 1), (((k + 1 : ℕ) : ZMod p)⁻¹) ^ 2 + (((0 : ℕ) : ZMod p)⁻¹) ^ 2 := by
-    rw [hr, Finset.sum_range_succ']
-  have h0 : (((0 : ℕ) : ZMod p)⁻¹) ^ 2 = 0 := by simp
-  rw [hbij, hall, h0, add_zero] at hsplit
-  exact hsplit.symm
+    rw [show range p = range (p - 1 + 1) by congr 1; omega, sum_range_succ']
+  rw [hbij, hall] at hsplit
+  simpa using hsplit.symm
 
 /-- L6 -/
 private lemma Psq_mul_Hq {p : ℕ} (hp : p.Prime) (h5 : 5 ≤ p) :
-    (p : ZMod (p ^ 3)) ^ 2 * Hq (xi p) (p - 1) = 0 := by
+    (p : Z p) ^ 2 * Hq (xi p) (p - 1) = 0 := by
   have : Fact p.Prime := ⟨hp⟩
   apply cast_zero_imp hp
   unfold Hq
@@ -458,37 +424,37 @@ private lemma main_thm (p : ℕ) (hp : p.Prime) (h5 : 5 ≤ p) :
   obtain ⟨j, hj⟩ : ∃ j, p - 1 = 2 * j := by
     obtain ⟨m, hm⟩ := hp.odd_of_ne_two (by omega)
     exact ⟨m, by omega⟩
-  have hS : ∑ k ∈ range (p - 1), (-1 : ZMod (p ^ 3)) ^ (k + 1) *
-      (Gs (p : ZMod (p ^ 3)) (xi p) k * (1 - (p : ZMod (p ^ 3)) * xi p k)) ^ (2 * p - 1) = 0 := by
+  have hS : ∑ k ∈ range (p - 1), (-1 : Z p) ^ (k + 1) *
+      (Gs (p : Z p) (xi p) k * (1 - (p : Z p) * xi p k)) ^ (2 * p - 1) = 0 := by
     have h6 := Psq_mul_Hq hp h5
     have h7 := P_mul_Hs hp hp2 h6
     have h8 := Psq_mul_Qs hp hp2
     rw [hj] at h6 h7 h8 ⊢
-    rw [signed_sum hp hp2 (p : ZMod (p ^ 3)) rfl h3 (xi p) j]
+    rw [signed_sum hp hp2 (p : Z p) rfl h3 (xi p) j]
     linear_combination
-      (1 + (p : ZMod (p ^ 3)) * Hs (xi p) (2 * j) - 2 * (p : ZMod (p ^ 3))) * h7 + h6 - h8
+      (1 + (p : Z p) * Hs (xi p) (2 * j) - 2 * (p : Z p)) * h7 + h6 - h8
   have hterm : ∀ k ∈ range (p - 1),
-      ((((2 * p - 1).choose (k + 1) : ℕ) : ZMod (p ^ 3)) -
-          (((2 * p - 1).choose k : ℕ) : ZMod (p ^ 3))) ^ (2 * p - 1) =
+      ((((2 * p - 1).choose (k + 1) : ℕ) : Z p) -
+          (((2 * p - 1).choose k : ℕ) : Z p)) ^ (2 * p - 1) =
         2 ^ (2 * p - 1) * ((-1) ^ (k + 1) *
-          (Gs (p : ZMod (p ^ 3)) (xi p) k * (1 - (p : ZMod (p ^ 3)) * xi p k)) ^ (2 * p - 1)) := by
+          (Gs (p : Z p) (xi p) k * (1 - (p : Z p) * xi p k)) ^ (2 * p - 1)) := by
     intro k hk
     rw [mem_range] at hk
     rw [choose_eq hp (k + 1) (by omega), choose_eq hp k (by omega), Gs_succ]
-    have hsgn : ((-1 : ZMod (p ^ 3)) ^ (k + 1)) ^ (2 * p - 1) = (-1) ^ (k + 1) := by
+    have hsgn : ((-1 : Z p) ^ (k + 1)) ^ (2 * p - 1) = (-1) ^ (k + 1) := by
       rw [pow_right_comm, Odd.neg_one_pow ⟨p - 1, by omega⟩]
-    have hfac : (-1 : ZMod (p ^ 3)) ^ (k + 1) *
-          (Gs (p : ZMod (p ^ 3)) (xi p) k * (1 - 2 * (p : ZMod (p ^ 3)) * xi p k)) -
-        (-1) ^ k * Gs (p : ZMod (p ^ 3)) (xi p) k =
+    have hfac : (-1 : Z p) ^ (k + 1) *
+          (Gs (p : Z p) (xi p) k * (1 - 2 * (p : Z p) * xi p k)) -
+        (-1) ^ k * Gs (p : Z p) (xi p) k =
         2 * ((-1) ^ (k + 1) *
-          (Gs (p : ZMod (p ^ 3)) (xi p) k * (1 - (p : ZMod (p ^ 3)) * xi p k))) := by
+          (Gs (p : Z p) (xi p) k * (1 - (p : Z p) * xi p k))) := by
       ring
     rw [hfac, mul_pow, mul_pow, hsgn]
-  have hcast : ((a (2 * p - 1) - 1 : ℤ) : ZMod (p ^ 3)) = 0 := by
-    have hsum : ((a (2 * p - 1) - 1 : ℤ) : ZMod (p ^ 3)) =
+  have hcast : ((a (2 * p - 1) - 1 : ℤ) : Z p) = 0 := by
+    have hsum : ((a (2 * p - 1) - 1 : ℤ) : Z p) =
         ∑ k ∈ range (p - 1),
-          ((((2 * p - 1).choose (k + 1) : ℕ) : ZMod (p ^ 3)) -
-            (((2 * p - 1).choose k : ℕ) : ZMod (p ^ 3))) ^ (2 * p - 1) := by
+          ((((2 * p - 1).choose (k + 1) : ℕ) : Z p) -
+            (((2 * p - 1).choose k : ℕ) : Z p)) ^ (2 * p - 1) := by
       rw [a_eq, hn2]
       push_cast
       ring
@@ -499,5 +465,4 @@ private lemma main_thm (p : ℕ) (hp : p.Prime) (h5 : 5 ≤ p) :
 end A357825
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a357825.main := by
-  intro p hp h5
-  exact A357825.main_thm p hp h5
+  exact A357825.main_thm
