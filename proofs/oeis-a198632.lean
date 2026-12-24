@@ -42,55 +42,30 @@ lemma dd_prod (a b : ℕ) :
 lemma coeff_X2_mul_add (p : ℤ[X]) (j : ℕ) : (X ^ 2 * p).coeff (j + 2) = p.coeff j := by
   rw [coeff_X_pow_mul]
 
-lemma coeff_X2_mul_zero (p : ℤ[X]) : (X ^ 2 * p).coeff 0 = 0 := by
-  rw [coeff_X_pow_mul']; simp
-
-lemma coeff_X2_mul_one (p : ℤ[X]) : (X ^ 2 * p).coeff 1 = 0 := by
-  rw [coeff_X_pow_mul']; simp
-
-lemma dcoef (m : ℕ) : ∀ s : ℕ, (dd (m + 1)).coeff (2 * s) = (-1) ^ s * (Nat.choose (m - s) s : ℤ) ∧
-    (dd (m + 1)).coeff (2 * s + 1) = 0 := by
-  induction m using Nat.strong_induction_on with
-  | _ m ih =>
-    match m, ih with
-    | 0, _ =>
-      intro s
-      rw [dd_one]
-      rcases s with _ | s
-      · refine ⟨by simp, ?_⟩; rw [Polynomial.coeff_one]; simp
-      · refine ⟨?_, ?_⟩ <;> rw [Polynomial.coeff_one] <;> simp
-    | 1, _ =>
-      intro s
-      rw [dd_two]
-      rcases s with _ | s
-      · refine ⟨by simp, ?_⟩; rw [Polynomial.coeff_one]; simp
-      · refine ⟨?_, ?_⟩ <;> rw [Polynomial.coeff_one]
-        · simp only [show 2 * (s + 1) ≠ 0 by omega, if_false]
-          rw [Nat.choose_eq_zero_of_lt (by omega)]; simp
-        · simp
-    | m + 2, ih =>
-      intro s
-      have h1 := ih (m + 1) (by omega)
-      have h0 := ih m (by omega)
-      rw [show m + 2 + 1 = (m + 1) + 2 by omega, dd_ss]
-      rcases s with _ | t
-      · simp only [mul_zero, coeff_sub, coeff_X2_mul_zero, sub_zero, zero_add, coeff_X2_mul_one]
-        refine ⟨?_, (h1 0).2⟩
-        simpa using (h1 0).1
-      · refine ⟨?_, ?_⟩
-        swap
-        · rw [show 2 * (t + 1) + 1 = (2 * t + 1) + 2 by ring, coeff_sub, coeff_X2_mul_add,
-            ← show 2 * (t + 1) + 1 = (2 * t + 1) + 2 by ring, (h1 (t + 1)).2, (h0 t).2]; simp
-        rw [show 2 * (t + 1) = 2 * t + 2 by ring, coeff_sub, coeff_X2_mul_add,
-          ← show 2 * (t + 1) = 2 * t + 2 by ring, (h1 (t + 1)).1, (h0 t).1]
-        rcases Nat.lt_or_ge m t with h | h
-        · rw [Nat.choose_eq_zero_of_lt (by omega : m + 1 - (t + 1) < t + 1),
-            Nat.choose_eq_zero_of_lt (by omega : m - t < t),
-            Nat.choose_eq_zero_of_lt (by omega : m + 2 - (t + 1) < t + 1)]
-          simp
-        · rw [show m + 1 - (t + 1) = m - t by omega, show m + 2 - (t + 1) = (m - t) + 1 by omega,
-            Nat.choose_succ_succ']
-          push_cast; ring
+lemma dcoef : ∀ m s : ℕ, (dd (m + 1)).coeff (2 * s) = (-1) ^ s * (Nat.choose (m - s) s : ℤ) ∧
+    (dd (m + 1)).coeff (2 * s + 1) = 0
+  | 0, s => by rcases s with _ | s <;> simp [dd_one, Polynomial.coeff_one]
+  | 1, s => by rcases s with _ | s <;> simp [dd_two, Polynomial.coeff_one, Nat.choose_eq_zero_of_lt]
+  | m + 2, s => by
+    have h1 := dcoef (m + 1)
+    have h0 := dcoef m
+    rw [show m + 2 + 1 = (m + 1) + 2 by omega, dd_ss]
+    rcases s with _ | t
+    · simpa [coeff_X_pow_mul'] using h1 0
+    · refine ⟨?_, ?_⟩
+      swap
+      · rw [show 2 * (t + 1) + 1 = (2 * t + 1) + 2 by ring, coeff_sub, coeff_X2_mul_add,
+          ← show 2 * (t + 1) + 1 = (2 * t + 1) + 2 by ring, (h1 (t + 1)).2, (h0 t).2]; simp
+      rw [show 2 * (t + 1) = 2 * t + 2 by ring, coeff_sub, coeff_X2_mul_add,
+        ← show 2 * (t + 1) = 2 * t + 2 by ring, (h1 (t + 1)).1, (h0 t).1]
+      rcases Nat.lt_or_ge m t with h | h
+      · rw [Nat.choose_eq_zero_of_lt (by omega : m + 1 - (t + 1) < t + 1),
+          Nat.choose_eq_zero_of_lt (by omega : m - t < t),
+          Nat.choose_eq_zero_of_lt (by omega : m + 2 - (t + 1) < t + 1)]
+        simp
+      · rw [show m + 1 - (t + 1) = m - t by omega, show m + 2 - (t + 1) = (m - t) + 1 by omega,
+          Nat.choose_succ_succ']
+        push_cast; ring
 
 /-- e n = trace of the adjugate: sum of the diagonal entries dd(i+1) dd(n-i). -/
 noncomputable def e (n : ℕ) : ℤ[X] := ∑ i ∈ Finset.range n, dd (i + 1) * dd (n - i)
@@ -109,53 +84,37 @@ lemma e_ss (n : ℕ) : e (n + 2) = e (n + 1) - X ^ 2 * e n + dd (n + 2) := by
   rw [Finset.sum_congr rfl this, Finset.sum_sub_distrib, show n + 1 + 1 = n + 2 by omega]
   ring
 
-lemma ecoef (n : ℕ) : ∀ s : ℕ,
-    (e n).coeff (2 * s) = ((n : ℤ) - 2 * s) * (-1) ^ s * (Nat.choose (n - s) s : ℤ) ∧
-    (e n).coeff (2 * s + 1) = 0 := by
-  induction n using Nat.strong_induction_on with
-  | _ n ih =>
-    match n, ih with
-    | 0, _ => intro s; rcases s with _ | s <;> simp [e]
-    | 1, _ =>
-      intro s
-      have : e 1 = 1 := by simp [e, dd_one]
-      rw [this]
-      rcases s with _ | s
-      · refine ⟨by simp, ?_⟩; rw [Polynomial.coeff_one]; simp
-      · refine ⟨?_, ?_⟩ <;> rw [Polynomial.coeff_one]
-        · simp only [show 2 * (s + 1) ≠ 0 by omega, if_false]
-          rw [Nat.choose_eq_zero_of_lt (by omega)]; simp
-        · simp
-    | n + 2, ih =>
-      intro s
-      have h1 := ih (n + 1) (by omega)
-      have h0 := ih n (by omega)
-      have hd := dcoef (n + 1)
-      rw [e_ss]
-      rcases s with _ | t
-      · simp only [mul_zero, coeff_add, coeff_sub, coeff_X2_mul_zero, sub_zero, zero_add,
-          coeff_X2_mul_one]
-        refine ⟨?_, by rw [(h1 0).2, (hd 0).2]; simp⟩
-        have a1 := (h1 0).1
-        have a2 := (hd 0).1
-        simp only [mul_zero] at a1 a2
-        rw [a1, a2]; push_cast; simp; ring
-      · refine ⟨?_, ?_⟩
-        swap
-        · rw [show 2 * (t + 1) + 1 = (2 * t + 1) + 2 by ring, coeff_add, coeff_sub,
-            coeff_X2_mul_add, ← show 2 * (t + 1) + 1 = (2 * t + 1) + 2 by ring, (h1 (t + 1)).2,
-            (h0 t).2, (hd (t + 1)).2]; simp
-        rw [show 2 * (t + 1) = 2 * t + 2 by ring, coeff_add, coeff_sub, coeff_X2_mul_add,
-          ← show 2 * (t + 1) = 2 * t + 2 by ring, (h1 (t + 1)).1, (h0 t).1, (hd (t + 1)).1]
-        rcases Nat.lt_or_ge n t with h | h
-        · rw [Nat.choose_eq_zero_of_lt (by omega : n + 1 - (t + 1) < t + 1),
-            Nat.choose_eq_zero_of_lt (by omega : n - t < t),
-            Nat.choose_eq_zero_of_lt (by omega : n + 2 - (t + 1) < t + 1)]
-          simp
-        · rw [show n + 1 - (t + 1) = n - t by omega, show n + 2 - (t + 1) = (n - t) + 1 by omega,
-            Nat.choose_succ_succ']
-          push_cast; ring
-
+lemma ecoef : ∀ n s : ℕ, (e n).coeff (2 * s) = ((n : ℤ) - 2 * s) * (-1) ^ s * (Nat.choose (n - s) s : ℤ) ∧
+    (e n).coeff (2 * s + 1) = 0
+  | 0, s => by rcases s with _ | s <;> simp [e]
+  | 1, s => by rcases s with _ | s <;> simp [e, dd_one, Polynomial.coeff_one, Nat.choose_eq_zero_of_lt]
+  | n + 2, t => by
+    have h1 := ecoef (n + 1)
+    have h0 := ecoef n
+    have hd := dcoef (n + 1)
+    rw [e_ss]
+    rcases t with _ | t
+    · simp only [mul_zero, coeff_add, coeff_sub, coeff_X_pow_mul', zero_add]
+      refine ⟨?_, by rw [(h1 0).2, (hd 0).2]; simp⟩
+      have a1 := (h1 0).1
+      have a2 := (hd 0).1
+      simp only [mul_zero] at a1 a2
+      rw [a1, a2]; push_cast; simp; ring
+    · refine ⟨?_, ?_⟩
+      swap
+      · rw [show 2 * (t + 1) + 1 = (2 * t + 1) + 2 by ring, coeff_add, coeff_sub,
+          coeff_X2_mul_add, ← show 2 * (t + 1) + 1 = (2 * t + 1) + 2 by ring, (h1 (t + 1)).2,
+          (h0 t).2, (hd (t + 1)).2]; simp
+      rw [show 2 * (t + 1) = 2 * t + 2 by ring, coeff_add, coeff_sub, coeff_X2_mul_add,
+        ← show 2 * (t + 1) = 2 * t + 2 by ring, (h1 (t + 1)).1, (h0 t).1, (hd (t + 1)).1]
+      rcases Nat.lt_or_ge n t with h | h
+      · rw [Nat.choose_eq_zero_of_lt (by omega : n + 1 - (t + 1) < t + 1),
+          Nat.choose_eq_zero_of_lt (by omega : n - t < t),
+          Nat.choose_eq_zero_of_lt (by omega : n + 2 - (t + 1) < t + 1)]
+        simp
+      · rw [show n + 1 - (t + 1) = n - t by omega, show n + 2 - (t + 1) = (n - t) + 1 by omega,
+          Nat.choose_succ_succ']
+        push_cast; ring
 
 /-- The path adjacency matrix in explicit form. -/
 def Jm (n : ℕ) : Matrix (Fin n) (Fin n) ℤ :=
@@ -297,10 +256,8 @@ lemma newton (n l : ℕ) :
 lemma J_eq (n : ℕ) : OMA.S_oeis_a198632.J n = Jm n := by
   ext i j
   unfold OMA.S_oeis_a198632.J Jm
-  rw [SimpleGraph.adjMatrix_apply]
-  by_cases h : i.val + 1 = j.val ∨ j.val + 1 = i.val
-  · rw [if_pos (SimpleGraph.pathGraph_adj.mpr h), if_pos h]
-  · rw [if_neg (fun h' => h (SimpleGraph.pathGraph_adj.mp h')), if_neg h]
+  by_cases h : i.val + 1 = j.val ∨ j.val + 1 = i.val <;>
+    simp [SimpleGraph.adjMatrix_apply, SimpleGraph.pathGraph_adj, h]
 
 
 lemma sum_even_odd (f : ℕ → ℤ) (k : ℕ) :
@@ -323,9 +280,8 @@ lemma walk_rec (q k : ℕ) :
     (ecoef (2 * q) k).1] at h
   rw [← h]
   have hodd : ∑ a ∈ Finset.range k,
-      (dd (2 * q + 1)).coeff (2 * a + 1) * Matrix.trace (Jm (2 * q) ^ (2 * k - (2 * a + 1))) = 0 := by
-    refine Finset.sum_eq_zero fun a _ => ?_
-    rw [(dcoef (2 * q) a).2, zero_mul]
+      (dd (2 * q + 1)).coeff (2 * a + 1) * Matrix.trace (Jm (2 * q) ^ (2 * k - (2 * a + 1))) = 0 :=
+    Finset.sum_eq_zero fun a _ => by rw [(dcoef _ a).2, zero_mul]
   rw [hodd, add_zero]
   refine Finset.sum_congr rfl fun a ha => ?_
   rw [Finset.mem_range] at ha
@@ -334,8 +290,7 @@ lemma walk_rec (q k : ℕ) :
 lemma coeff_D (q a : ℕ) :
     PowerSeries.coeff a (OMA.S_oeis_a198632.D q) = (-1) ^ a * (Nat.choose (2 * q - a) a : ℚ) := by
   rw [OMA.S_oeis_a198632.D, map_sum]
-  simp only [PowerSeries.coeff_C_mul_X_pow]
-  rw [Finset.sum_ite_eq]
+  simp only [PowerSeries.coeff_C_mul_X_pow, Finset.sum_ite_eq]
   split_ifs with h
   · rfl
   · rw [Finset.mem_range] at h
@@ -345,8 +300,7 @@ lemma coeff_N (q a : ℕ) :
     PowerSeries.coeff a (OMA.S_oeis_a198632.N q) =
       ((q : ℚ) - a) * (-1) ^ a * (Nat.choose (2 * q - a) a : ℚ) := by
   rw [OMA.S_oeis_a198632.N, map_sum]
-  simp only [PowerSeries.coeff_C_mul_X_pow]
-  rw [Finset.sum_ite_eq]
+  simp only [PowerSeries.coeff_C_mul_X_pow, Finset.sum_ite_eq]
   split_ifs with h
   · rfl
   · rw [Finset.mem_range] at h
@@ -357,34 +311,18 @@ lemma coeff_N (q a : ℕ) :
 open OMA.S_oeis_a198632 in
 theorem final : ∀ q k : ℕ, 1 ≤ q → ((w (2 * q) (2 * k) : ℤ) : ℚ) / 2 = A185095 q k := by
   intro q k _
-  set W : PowerSeries ℚ := PowerSeries.mk fun k => ((w (2 * q) (2 * k) : ℤ) : ℚ) with hW
-  have hmul : W * D q = PowerSeries.C (2 : ℚ) * N q := by
+  have hmul : D q * PowerSeries.mk (fun k => ((w (2 * q) (2 * k) : ℤ) : ℚ)) = PowerSeries.C (2 : ℚ) * N q := by
     ext m
     rw [PowerSeries.coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk,
       PowerSeries.coeff_C_mul, coeff_N]
-    have h := walk_rec q m
-    have h' := congrArg (fun z : ℤ => (z : ℚ)) h
-    simp only [Int.cast_sum, Int.cast_mul, Int.cast_pow, Int.cast_neg, Int.cast_one,
-      Int.cast_natCast, Int.cast_sub, Int.cast_ofNat] at h'
-    rw [← Finset.sum_range_reflect] at h'
-    have : ∀ a ∈ Finset.range (m + 1),
-        PowerSeries.coeff a W * PowerSeries.coeff (m - a) (D q) =
-          (-1) ^ (m + 1 - 1 - a) * ((Nat.choose (2 * q - (m + 1 - 1 - a)) (m + 1 - 1 - a) : ℕ) : ℚ) *
-            ((w (2 * q) (2 * (m - (m + 1 - 1 - a))) : ℤ) : ℚ) := by
-      intro a ha
-      rw [Finset.mem_range] at ha
-      rw [hW, PowerSeries.coeff_mk, coeff_D, show m + 1 - 1 - a = m - a by omega,
-        show m - (m - a) = a by omega]
-      ring
-    rw [Finset.sum_congr rfl this, h']
-    push_cast
-    ring
+    have h := congrArg (fun z : ℤ => (z : ℚ)) (walk_rec q m)
+    push_cast at h
+    simp only [PowerSeries.coeff_mk, coeff_D]
+    linear_combination h
   have hc : PowerSeries.constantCoeff (D q) ≠ 0 := by
     rw [← PowerSeries.coeff_zero_eq_constantCoeff_apply, coeff_D]; simp
-  have hW2 : W = PowerSeries.C (2 : ℚ) * N q * (D q)⁻¹ :=
-    (PowerSeries.eq_mul_inv_iff_mul_eq hc).mpr hmul
-  have := congrArg (PowerSeries.coeff k) hW2
-  rw [hW, PowerSeries.coeff_mk, mul_assoc, PowerSeries.coeff_C_mul] at this
+  have := congrArg (PowerSeries.coeff k) ((PowerSeries.eq_mul_inv_iff_mul_eq hc).mpr ((mul_comm _ _).trans hmul))
+  rw [PowerSeries.coeff_mk, mul_assoc, PowerSeries.coeff_C_mul] at this
   rw [A185095, this]
   ring
 
