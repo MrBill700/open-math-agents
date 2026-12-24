@@ -6,100 +6,18 @@ namespace OMA.S_oeis_a066108
 
 open PowerSeries BigOperators
 
-/-- For any polynomial `P` of degree `< d` (in particular `(k - x)^m` with `d = m + 1`),
-the `d`-th alternating binomial difference vanishes:
-`∑_{j=0}^d (-1)^j * C(d, j) * ((k - j : ℚ))^m = 0` for `m < d`. -/
-private lemma alternating_binom_sum_pow_eq_zero :
-    ∀ (d m : ℕ) (x : ℚ), m < d →
-      ∑ j ∈ range (d + 1),
-        (-1 : ℚ) ^ j * (choose d j : ℚ) * (x - (j : ℚ)) ^ m = 0
-  | 0, _, _, hm => by omega
-  | d + 1, m, x, hm => by
-      -- Split `C(d + 1, j) = C(d, j) + C(d, j - 1)` to reduce `d + 1` to `d` and `m` to `< m`!
-      have hsplit :
-          ∑ j ∈ range (d + 2),
-            (-1 : ℚ) ^ j * (choose (d + 1) j : ℚ) * (x - (j : ℚ)) ^ m =
-          (∑ j ∈ range (d + 1),
-            (-1 : ℚ) ^ j * (choose d j : ℚ) * (x - (j : ℚ)) ^ m) -
-          (∑ j ∈ range (d + 1),
-            (-1 : ℚ) ^ j * (choose d j : ℚ) * ((x - 1) - (j : ℚ)) ^ m) := by
-        rw [sum_range_succ']
-        simp only [choose_zero_right, pow_zero, one_mul, cast_one,
-          cast_zero, sub_zero]
-        have h1 : ∑ j ∈ range (d + 1),
-            (-1 : ℚ) ^ (j + 1) * (choose (d + 1) (j + 1) : ℚ) * (x - ((j + 1 : ℕ) : ℚ)) ^ m =
-            (∑ j ∈ range d,
-              (-1 : ℚ) ^ (j + 1) * (choose d (j + 1) : ℚ) * (x - ((j + 1 : ℕ) : ℚ)) ^ m) -
-            (∑ j ∈ range (d + 1),
-              (-1 : ℚ) ^ j * (choose d j : ℚ) * ((x - 1) - (j : ℚ)) ^ m) := by
-          rw [sum_range_succ (f := fun j => (-1 : ℚ) ^ (j + 1) * (choose (d + 1) (j + 1) : ℚ) * (x - ((j + 1 : ℕ) : ℚ)) ^ m)]
-          rw [sum_range_succ (f := fun j => (-1 : ℚ) ^ j * (choose d j : ℚ) * ((x - 1) - (j : ℚ)) ^ m)]
-          have hmid : ∑ j ∈ range d,
-              (-1 : ℚ) ^ (j + 1) * (choose (d + 1) (j + 1) : ℚ) * (x - ((j + 1 : ℕ) : ℚ)) ^ m =
-              (∑ j ∈ range d,
-                (-1 : ℚ) ^ (j + 1) * (choose d (j + 1) : ℚ) * (x - ((j + 1 : ℕ) : ℚ)) ^ m) -
-              (∑ j ∈ range d,
-                (-1 : ℚ) ^ j * (choose d j : ℚ) * ((x - 1) - (j : ℚ)) ^ m) := by
-            rw [← sum_sub_distrib]
-            refine sum_congr rfl fun j _ => ?_
-            rw [choose_succ_succ, cast_add, pow_succ]
-            push_cast
-            ring
-          rw [hmid, choose_self, choose_self]
-          push_cast
-          rw [pow_succ]
-          ring
-        rw [h1]
-        rw [sum_range_succ' (f := fun j => (-1 : ℚ) ^ j * (choose d j : ℚ) * (x - (j : ℚ)) ^ m)]
-        simp only [choose_zero_right, pow_zero, one_mul, cast_one, cast_zero, sub_zero]
-        ring
-      rw [hsplit, ← sum_sub_distrib]
-      -- Now `(x - j)^m - ((x - 1) - j)^m = ∑_{r < m} C(m, r) * (1 - (-1)^(m-r) ...)`:
-      -- write `x - j = ((x - 1) - j) + 1`, so `((x - 1) - j + 1)^m - ((x - 1) - j)^m = ∑_{r < m} C(m, r) * ((x - 1) - j)^r`!
-      have hdiff : ∀ j : ℕ,
-          (x - (j : ℚ)) ^ m - ((x - 1) - (j : ℚ)) ^ m =
-            ∑ r ∈ range m, (choose m r : ℚ) * ((x - 1) - (j : ℚ)) ^ r := by
-        intro j
-        have hadd : x - (j : ℚ) = ((x - 1) - (j : ℚ)) + 1 := by ring
-        rw [hadd, add_pow, sum_range_succ]
-        simp only [one_pow, mul_one, choose_self, cast_one, add_sub_cancel_right]
-        refine sum_congr rfl fun r _ => by ring
-      have hsum :
-          ∑ j ∈ range (d + 1),
-            ((-1 : ℚ) ^ j * (choose d j : ℚ) * (x - (j : ℚ)) ^ m -
-             (-1 : ℚ) ^ j * (choose d j : ℚ) * ((x - 1) - (j : ℚ)) ^ m) =
-          ∑ r ∈ range m, (choose m r : ℚ) *
-            ∑ j ∈ range (d + 1),
-              (-1 : ℚ) ^ j * (choose d j : ℚ) * ((x - 1) - (j : ℚ)) ^ r := by
-        calc
-          ∑ j ∈ range (d + 1),
-              ((-1 : ℚ) ^ j * (choose d j : ℚ) * (x - (j : ℚ)) ^ m -
-               (-1 : ℚ) ^ j * (choose d j : ℚ) * ((x - 1) - (j : ℚ)) ^ m)
-            = ∑ j ∈ range (d + 1),
-                (-1 : ℚ) ^ j * (choose d j : ℚ) *
-                  ∑ r ∈ range m, (choose m r : ℚ) * ((x - 1) - (j : ℚ)) ^ r := by
-                refine sum_congr rfl fun j _ => ?_
-                rw [← mul_sub, hdiff j]
-          _ = ∑ j ∈ range (d + 1), ∑ r ∈ range m,
-                (choose m r : ℚ) *
-                  ((-1 : ℚ) ^ j * (choose d j : ℚ) * ((x - 1) - (j : ℚ)) ^ r) := by
-                refine sum_congr rfl fun j _ => ?_
-                rw [mul_sum]
-                refine sum_congr rfl fun r _ => by ring
-          _ = ∑ r ∈ range m, ∑ j ∈ range (d + 1),
-                (choose m r : ℚ) *
-                  ((-1 : ℚ) ^ j * (choose d j : ℚ) * ((x - 1) - (j : ℚ)) ^ r) :=
-                sum_comm
-          _ = ∑ r ∈ range m, (choose m r : ℚ) *
-                ∑ j ∈ range (d + 1),
-                  (-1 : ℚ) ^ j * (choose d j : ℚ) * ((x - 1) - (j : ℚ)) ^ r := by
-                refine sum_congr rfl fun r _ => by rw [← mul_sum]
-      rw [hsum]
-      refine sum_eq_zero fun r hr => ?_
-      have hrm : r < d := by
-        have := mem_range.mp hr
-        omega
-      rw [alternating_binom_sum_pow_eq_zero d r (x - 1) hrm, mul_zero]
+/-- The alternating binomial sum of a polynomial of degree `< n` vanishes (from the forward-difference lemmas). -/
+private lemma alt_sum (n m : ℕ) (hm : m < n) (x : ℚ) :
+    ∑ j ∈ range (n + 1), (-1 : ℚ) ^ j * (choose n j : ℚ) * (x - j) ^ m = 0 := by
+  have h := congr_fun (fwdDiff_iter_pow_eq_zero_of_lt (R := ℚ) hm) (x - n)
+  rw [fwdDiff_iter_eq_sum_shift, Pi.zero_apply, ← sum_range_reflect] at h
+  refine Eq.trans ?_ h
+  refine sum_congr rfl fun j hj => ?_
+  have hj' : j ≤ n := by have := mem_range.mp hj; omega
+  simp only [Nat.add_sub_cancel, Nat.sub_sub_self hj', Nat.choose_symm hj', zsmul_eq_mul, nsmul_eq_mul, mul_one]
+  rw [Nat.cast_sub hj', show x - (n:ℚ) + ((n:ℚ) - j) = x - j by ring]
+  push_cast
+  ring
 
 /-- For `m ≥ 1`, the power series `P_m(X) = ∑_{r ≥ 1} (r * m)^m * X^(r * m)` equals `a066108Term m`. -/
 private lemma a066108Term_eq_power_series (m : ℕ) (hm : 0 < m) :
@@ -108,10 +26,8 @@ private lemma a066108Term_eq_power_series (m : ℕ) (hm : 0 < m) :
   set F : PowerSeries ℚ :=
     mk fun n => if n ≠ 0 ∧ m ∣ n then ((n : ℚ) ^ m) else 0
   set D : PowerSeries ℚ := (1 - X ^ m) ^ (m + 1)
-  have hD_const : constantCoeff D = 1 := by
-    simp only [D, map_pow, map_sub, map_one, constantCoeff_X, zero_pow (pos_iff_ne_zero.mp hm),
-      sub_zero, one_pow]
-  have hD_inv : D * D⁻¹ = 1 := PowerSeries.mul_inv_cancel D (by rw [hD_const]; exact one_ne_zero)
+  have hD_const : constantCoeff D = 1 := by simp [D, zero_pow hm.ne']
+  have hD_inv : D * D⁻¹ = 1 := PowerSeries.mul_inv_cancel D (by simp [hD_const])
   -- It suffices to prove `D * F = C(m^m) * ∑_{k=1}^m C(eulerian m k) * X^(k * m)`!
   have hDF : D * F =
       C ((m : ℚ) ^ m) *
@@ -245,7 +161,7 @@ private lemma a066108Term_eq_power_series (m : ℕ) (hm : 0 < m) :
                 omega
               rw [cast_sub hjle]; ring
             rw [hconv]
-            exact alternating_binom_sum_pow_eq_zero (m + 1) m (k : ℚ) (lt_succ_self m)
+            exact alt_sum (m + 1) m (lt_succ_self m) (k : ℚ)
           rw [hzero, mul_zero]
     · -- `¬ m ∣ n`: both sides are `0`!
       have hl : ∑ j ∈ range (m + 2),
@@ -295,9 +211,7 @@ theorem main_proof :
       constructor
       · intro ⟨_, hd⟩; exact ⟨hd, hn0⟩
       · intro ⟨hd, _⟩
-        have hm_pos : 1 ≤ m := pos_of_dvd_of_pos hd (pos_of_ne_zero hn0)
-        have hm_le : m ≤ n := le_of_dvd (pos_of_ne_zero hn0) hd
-        exact ⟨⟨hm_pos, le_trans hm_le hM⟩, hd⟩
+        exact ⟨⟨pos_of_dvd_of_pos hd (pos_of_ne_zero hn0), (le_of_dvd (pos_of_ne_zero hn0) hd).trans hM⟩, hd⟩
     rw [hfilt]
 
 end OMA.S_oeis_a066108
