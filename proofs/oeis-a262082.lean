@@ -12,13 +12,13 @@ Expanding `((1 + X)^3 - 2*X*(1 + X))^N` gives the stated binomial sum.
 
 namespace OMA.P_oeis_a262082
 
-open Finset PowerSeries
+open Finset PowerSeries OMA.S_oeis_a262082
 
 section
 
 variable {R : Type*} [CommRing R]
 
-private lemma coeff_subst_X_mul (f u : PowerSeries R) (n : ℕ) :
+lemma coeff_subst_X_mul (f u : PowerSeries R) (n : ℕ) :
     coeff n (f.subst (X * u)) =
       ∑ k ∈ range (n + 1), coeff k f * coeff (n - k) (u ^ k) := by
   have hsubst : HasSubst (X * u) := HasSubst.of_constantCoeff_zero' (by simp)
@@ -36,7 +36,7 @@ private lemma coeff_subst_X_mul (f u : PowerSeries R) (n : ℕ) :
     change coeff k f • coeff n ((X * u) ^ k) = 0
     rw [mul_pow, coeff_X_pow_mul', if_neg hkn, smul_zero]
 
-private lemma coeff_mul_subst_X_mul (P f u : PowerSeries R) (n : ℕ) :
+lemma coeff_mul_subst_X_mul (P f u : PowerSeries R) (n : ℕ) :
     coeff n (P * f.subst (X * u)) =
       ∑ k ∈ range (n + 1), coeff k f * coeff (n - k) (P * u ^ k) := by
   let G : PowerSeries R := ∑ k ∈ range (n + 1), C (coeff k f) * (X * u) ^ k
@@ -54,7 +54,7 @@ private lemma coeff_mul_subst_X_mul (P f u : PowerSeries R) (n : ℕ) :
     rw [coeff_mul, coeff_mul]
     apply sum_congr rfl
     intro ij hij
-    rw [hG ij.2 ((Nat.le_add_left _ _).trans_eq (Finset.HasAntidiagonal.mem_antidiagonal.mp hij))]
+    rw [hG ij.2 ((Nat.le_add_left _ _).trans_eq (HasAntidiagonal.mem_antidiagonal.mp hij))]
   rw [he, show G = _ from rfl, mul_sum, map_sum]
   apply sum_congr rfl
   intro k hk
@@ -65,7 +65,7 @@ private lemma coeff_mul_subst_X_mul (P f u : PowerSeries R) (n : ℕ) :
 
 end
 
-private lemma pow_inv_product (f : PowerSeries ℚ) (hf : f.constantCoeff ≠ 0)
+lemma pow_inv_product (f : PowerSeries ℚ) (hf : f.constantCoeff ≠ 0)
     {k j : ℕ} (hj : j ≤ k) :
     f ^ k * (f⁻¹) ^ j = f ^ (k - j) := by
   calc
@@ -73,21 +73,21 @@ private lemma pow_inv_product (f : PowerSeries ℚ) (hf : f.constantCoeff ≠ 0)
       rw [← mul_assoc, ← pow_add, Nat.sub_add_cancel hj]
     _ = _ := by rw [← mul_pow, PowerSeries.mul_inv_cancel f hf, one_pow, mul_one]
 
-private lemma derivative_X_mul_inv (f : PowerSeries ℚ) :
-    (PowerSeries.derivative ℚ) (X * f⁻¹) = f⁻¹ - X * (f⁻¹) ^ 2 * (PowerSeries.derivative ℚ) f := by
-  rw [Derivation.leibniz, PowerSeries.derivative_X, PowerSeries.derivative_inv']
+lemma derivative_X_mul_inv (f : PowerSeries ℚ) :
+    (derivative ℚ) (X * f⁻¹) = f⁻¹ - X * (f⁻¹) ^ 2 * (derivative ℚ) f := by
+  rw [Derivation.leibniz, derivative_X, derivative_inv']
   simp only [smul_eq_mul, mul_one]
   ring
 
-private lemma change_of_variable_term (f : PowerSeries ℚ) (hf : f.constantCoeff ≠ 0)
+lemma change_of_variable_term (f : PowerSeries ℚ) (hf : f.constantCoeff ≠ 0)
     (a : ℕ) :
-    coeff a (f ^ (a + 1) * (PowerSeries.derivative ℚ) (X * f⁻¹)) = if a = 0 then 1 else 0 := by
+    coeff a (f ^ (a + 1) * (derivative ℚ) (X * f⁻¹)) = if a = 0 then 1 else 0 := by
   rw [derivative_X_mul_inv]
   cases a with
   | zero =>
     simp only [zero_add, pow_one, if_true]
-    have he : f * (f⁻¹ - X * (f⁻¹) ^ 2 * (PowerSeries.derivative ℚ) f) =
-        1 - X * (f * (f⁻¹) ^ 2 * (PowerSeries.derivative ℚ) f) := by
+    have he : f * (f⁻¹ - X * (f⁻¹) ^ 2 * (derivative ℚ) f) =
+        1 - X * (f * (f⁻¹) ^ 2 * (derivative ℚ) f) := by
       rw [mul_sub, PowerSeries.mul_inv_cancel f hf]
       ring
     rw [he, map_sub, coeff_zero_X_mul, sub_zero, coeff_zero_eq_constantCoeff, map_one]
@@ -98,97 +98,88 @@ private lemma change_of_variable_term (f : PowerSeries ℚ) (hf : f.constantCoef
     have h2 : f ^ (a + 1 + 1) * (f⁻¹) ^ 2 = f ^ a := by
       simpa only [show a + 1 + 1 - 2 = a by omega] using
         (pow_inv_product f hf (k := a + 1 + 1) (j := 2) (by omega))
-    have he : f ^ (a + 1 + 1) * (f⁻¹ - X * (f⁻¹) ^ 2 * (PowerSeries.derivative ℚ) f) =
-        f ^ (a + 1) - X * (f ^ a * (PowerSeries.derivative ℚ) f) := by
-      rw [mul_sub]
-      calc
-        _ = f ^ (a + 1 + 1) * f⁻¹ -
-            X * ((f ^ (a + 1 + 1) * (f⁻¹) ^ 2) * (PowerSeries.derivative ℚ) f) := by ring
-        _ = _ := by rw [h1, h2]
-    have hd := PowerSeries.coeff_derivative (f ^ (a + 1)) a
-    rw [PowerSeries.derivative_pow, Nat.add_sub_cancel] at hd
+    have he : f ^ (a + 1 + 1) * (f⁻¹ - X * (f⁻¹) ^ 2 * (derivative ℚ) f) =
+        f ^ (a + 1) - X * (f ^ a * (derivative ℚ) f) := by
+      linear_combination h1 - X * (derivative ℚ) f * h2
+    have hd := coeff_derivative (f ^ (a + 1)) a
+    rw [derivative_pow, Nat.add_sub_cancel] at hd
     have hn : ((a + 1 : ℕ) : PowerSeries ℚ) = C (a + 1 : ℚ) := by simp
     rw [hn, mul_assoc, coeff_C_mul] at hd
-    have heq : coeff (a + 1) (f ^ (a + 1)) = coeff a (f ^ a * (PowerSeries.derivative ℚ) f) := by
+    have heq : coeff (a + 1) (f ^ (a + 1)) = coeff a (f ^ a * (derivative ℚ) f) := by
       have hne : (a : ℚ) + 1 ≠ 0 := by positivity
       exact (mul_left_cancel₀ hne (by simpa only [mul_comm] using hd)).symm
     rw [he, map_sub, coeff_succ_X_mul, heq, sub_self, if_neg (Nat.succ_ne_zero a)]
 
-private lemma coefficient_change (f g : PowerSeries ℚ) (hf : f.constantCoeff ≠ 0) (n : ℕ) :
-    coeff n (f ^ (n + 1) * (PowerSeries.derivative ℚ) (X * f⁻¹) * g.subst (X * f⁻¹)) =
+lemma coefficient_change (f g : PowerSeries ℚ) (hf : f.constantCoeff ≠ 0) (n : ℕ) :
+    coeff n (f ^ (n + 1) * (derivative ℚ) (X * f⁻¹) * g.subst (X * f⁻¹)) =
       coeff n g := by
   classical
   rw [coeff_mul_subst_X_mul]
   rw [sum_eq_single n]
-  · have he : f ^ (n + 1) * (PowerSeries.derivative ℚ) (X * f⁻¹) * (f⁻¹) ^ n =
-        f ^ (0 + 1) * (PowerSeries.derivative ℚ) (X * f⁻¹) := by
-      calc
-        _ = (f ^ (n + 1) * (f⁻¹) ^ n) * (PowerSeries.derivative ℚ) (X * f⁻¹) := by ring
-        _ = _ := by rw [pow_inv_product f hf (by omega), show n + 1 - n = 0 + 1 by omega]
+  · have he : f ^ (n + 1) * (derivative ℚ) (X * f⁻¹) * (f⁻¹) ^ n =
+        f ^ (0 + 1) * (derivative ℚ) (X * f⁻¹) := by
+      rw [mul_right_comm, pow_inv_product f hf (by omega), show n + 1 - n = 0 + 1 by omega]
     rw [he, Nat.sub_self, change_of_variable_term f hf, if_pos rfl, mul_one]
   · intro j hj hne
     have hle : j ≤ n := by have := mem_range.mp hj; omega
     have hn : n - j ≠ 0 := by omega
-    have he : f ^ (n + 1) * (PowerSeries.derivative ℚ) (X * f⁻¹) * (f⁻¹) ^ j =
-        f ^ (n - j + 1) * (PowerSeries.derivative ℚ) (X * f⁻¹) := by
-      calc
-        _ = (f ^ (n + 1) * (f⁻¹) ^ j) * (PowerSeries.derivative ℚ) (X * f⁻¹) := by ring
-        _ = _ := by rw [pow_inv_product f hf (by omega), show n + 1 - j = n - j + 1 by omega]
+    have he : f ^ (n + 1) * (derivative ℚ) (X * f⁻¹) * (f⁻¹) ^ j =
+        f ^ (n - j + 1) * (derivative ℚ) (X * f⁻¹) := by
+      rw [mul_right_comm, pow_inv_product f hf (by omega), show n + 1 - j = n - j + 1 by omega]
     rw [he, change_of_variable_term f hf, if_neg hn, mul_zero]
   · simp
 
-private noncomputable def poly3 (Q : PowerSeries ℚ) : PowerSeries ℚ :=
+noncomputable def poly3 (Q : PowerSeries ℚ) : PowerSeries ℚ :=
   1 + Q + Q ^ 2 + Q ^ 3
 
-private noncomputable def Agree (n : ℕ) (P Q : PowerSeries ℚ) : Prop :=
+noncomputable def Agree (n : ℕ) (P Q : PowerSeries ℚ) : Prop :=
   ∀ k < n, coeff k P = coeff k Q
 
-private lemma agree_refl (n : ℕ) (P : PowerSeries ℚ) : Agree n P P := fun _ _ => rfl
+lemma agree_refl (n : ℕ) (P : PowerSeries ℚ) : Agree n P P := fun _ _ => rfl
 
-private lemma Agree.add {n : ℕ} {P Q R S : PowerSeries ℚ}
+lemma Agree.add {n : ℕ} {P Q R S : PowerSeries ℚ}
     (h : Agree n P Q) (hh : Agree n R S) : Agree n (P + R) (Q + S) := by
   intro k hk
-  rw [map_add, map_add, h _ hk, hh _ hk]
+  simp [h _ hk, hh _ hk]
 
-private lemma Agree.mul {n : ℕ} {P Q R S : PowerSeries ℚ}
+lemma Agree.mul {n : ℕ} {P Q R S : PowerSeries ℚ}
     (h : Agree n P Q) (hh : Agree n R S) : Agree n (P * R) (Q * S) := by
   intro k hk
   rw [coeff_mul, coeff_mul]
-  apply sum_congr rfl
-  intro x hx
-  have he := Finset.HasAntidiagonal.mem_antidiagonal.mp hx
+  refine sum_congr rfl fun x hx => ?_
+  have := HasAntidiagonal.mem_antidiagonal.mp hx
   rw [h x.1 (by omega), hh x.2 (by omega)]
 
-private lemma Agree.pow {n : ℕ} {P Q : PowerSeries ℚ} (h : Agree n P Q) (k : ℕ) :
+lemma Agree.pow {n : ℕ} {P Q : PowerSeries ℚ} (h : Agree n P Q) (k : ℕ) :
     Agree n (P ^ k) (Q ^ k) := by
   induction k with
-  | zero => simp only [pow_zero]; exact agree_refl _ _
+  | zero => simpa using agree_refl _ _
   | succ k ih => rw [pow_succ, pow_succ]; exact ih.mul h
 
-private lemma Agree.mulX {n : ℕ} {P Q : PowerSeries ℚ} (h : Agree n P Q) :
+lemma Agree.mulX {n : ℕ} {P Q : PowerSeries ℚ} (h : Agree n P Q) :
     Agree (n + 1) (X * P) (X * Q) := by
   intro k hk
   cases k with
-  | zero => simp only [coeff_zero_X_mul]
-  | succ k => rw [coeff_succ_X_mul, coeff_succ_X_mul]; exact h k (by omega)
+  | zero => simp
+  | succ k => simp [coeff_succ_X_mul, h k (by omega)]
 
-private lemma Agree.poly3 {k : ℕ} {P Q : PowerSeries ℚ} (h : Agree k P Q) :
+lemma Agree.poly3 {k : ℕ} {P Q : PowerSeries ℚ} (h : Agree k P Q) :
     Agree k (poly3 P) (poly3 Q) :=
   (((agree_refl _ 1).add h).add (h.pow 2)).add (h.pow 3)
 
-private lemma eq_poly3 {n : ℕ} {P : PowerSeries ℚ}
+lemma eq_poly3 {n : ℕ} {P : PowerSeries ℚ}
     (hP : P = 1 + X * P ^ n + X ^ 2 * P ^ (2 * n) + X ^ 3 * P ^ (3 * n)) :
     P = poly3 (X * P ^ n) := by
   unfold poly3
   rw [mul_pow, mul_pow, ← pow_mul, ← pow_mul, Nat.mul_comm n 2, Nat.mul_comm n 3]
   exact hP
 
-private noncomputable def f (n : ℕ) : PowerSeries ℚ := (poly3 X) ^ n
+noncomputable def f (n : ℕ) : PowerSeries ℚ := (poly3 X) ^ n
 
-private lemma f_constant (n : ℕ) : (f n).constantCoeff = 1 := by
+lemma f_constant (n : ℕ) : (f n).constantCoeff = 1 := by
   simp [f, poly3]
 
-private lemma inverse_substitution {n : ℕ} {P : PowerSeries ℚ}
+lemma inverse_substitution {n : ℕ} {P : PowerSeries ℚ}
     (hP : P = 1 + X * P ^ n + X ^ 2 * P ^ (2 * n) + X ^ 3 * P ^ (3 * n)) :
     (X * P ^ n).subst (X * (f n)⁻¹) = X := by
   let Y : PowerSeries ℚ := X * P ^ n
@@ -220,7 +211,7 @@ private lemma inverse_substitution {n : ℕ} {P : PowerSeries ℚ}
   ext k
   exact ha (k + 1) k (by omega)
 
-private lemma poly3_substitution {n : ℕ} {P : PowerSeries ℚ}
+lemma poly3_substitution {n : ℕ} {P : PowerSeries ℚ}
     (hP : P = 1 + X * P ^ n + X ^ 2 * P ^ (2 * n) + X ^ 3 * P ^ (3 * n)) :
     P.subst (X * (f n)⁻¹) = poly3 X := by
   let U : PowerSeries ℚ := X * (f n)⁻¹
@@ -233,56 +224,53 @@ private lemma poly3_substitution {n : ℕ} {P : PowerSeries ℚ}
   unfold poly3
   rw [subst_add hU, subst_add hU, subst_add hU, ho, subst_pow hU, subst_pow hU, h]
 
-private lemma eq_constant {n : ℕ} {P : PowerSeries ℚ}
+lemma eq_constant {n : ℕ} {P : PowerSeries ℚ}
     (hP : P = 1 + X * P ^ n + X ^ 2 * P ^ (2 * n) + X ^ 3 * P ^ (3 * n)) :
     P.constantCoeff = 1 := by
   have h := congrArg (constantCoeff (R := ℚ)) (eq_poly3 hP)
   simpa [poly3] using h
 
-private lemma derivative_transport (n : ℕ) (G : PowerSeries ℚ) (k : ℕ) :
-    coeff k ((f n) ^ (k + 1) * (PowerSeries.derivative ℚ) (G.subst (X * (f n)⁻¹))) =
-      coeff k ((PowerSeries.derivative ℚ) G) := by
+lemma derivative_transport (n : ℕ) (G : PowerSeries ℚ) (k : ℕ) :
+    coeff k ((f n) ^ (k + 1) * (derivative ℚ) (G.subst (X * (f n)⁻¹))) =
+      coeff k ((derivative ℚ) G) := by
   have hsub : HasSubst (X * (f n)⁻¹) := HasSubst.of_constantCoeff_zero' (by simp)
   rw [derivative_subst hsub]
-  have h := coefficient_change (f n) ((PowerSeries.derivative ℚ) G)
+  have h := coefficient_change (f n) ((derivative ℚ) G)
     (by rw [f_constant]; exact one_ne_zero) k
-  convert h using 1
-  congr 1
+  convert h using 2
   ring
 
-private lemma coeff_power_transport {n : ℕ} {P : PowerSeries ℚ}
+lemma coeff_power_transport {n : ℕ} {P : PowerSeries ℚ}
     (hP : P = 1 + X * P ^ n + X ^ 2 * P ^ (2 * n) + X ^ 3 * P ^ (3 * n))
     (m k : ℕ) (hm : 0 < m) :
     ((n * k + m : ℕ) : ℚ) * coeff k (P ^ m) =
-      (m : ℚ) * coeff k ((poly3 (PowerSeries.X : PowerSeries ℚ)) ^ (n * k + m)) := by
+      (m : ℚ) * coeff k ((poly3 (X : PowerSeries ℚ)) ^ (n * k + m)) := by
   cases k with
   | zero =>
-    simp only [mul_zero, zero_add, coeff_zero_eq_constantCoeff, map_pow, eq_constant hP, one_pow,
-      poly3, map_add, map_one, constantCoeff_X, show (3 : ℕ) = 2 + 1 from rfl,
-      pow_succ, map_mul, add_zero, mul_zero, mul_one]
+    simp [poly3, eq_constant hP]
   | succ k =>
     let t := n * (k + 1) + m
     let Q : PowerSeries ℚ :=
-      (poly3 (PowerSeries.X : PowerSeries ℚ)) ^ (t - 1) *
-        (PowerSeries.derivative ℚ) (poly3 (PowerSeries.X : PowerSeries ℚ))
+      (poly3 (X : PowerSeries ℚ)) ^ (t - 1) *
+        (derivative ℚ) (poly3 (X : PowerSeries ℚ))
     have hsub : HasSubst (X * (f n)⁻¹) := HasSubst.of_constantCoeff_zero' (by simp)
     have hA := derivative_transport n (P ^ m) k
     rw [subst_pow hsub, poly3_substitution hP, coeff_derivative] at hA
     have hmul :
         (f n) ^ (k + 1) *
-            (PowerSeries.derivative ℚ) ((poly3 (PowerSeries.X : PowerSeries ℚ)) ^ m) =
+            (derivative ℚ) ((poly3 (X : PowerSeries ℚ)) ^ m) =
           (m : PowerSeries ℚ) * Q := by
       rw [derivative_pow]
       dsimp only [Q, t, f]
       rw [← pow_mul]
       calc
         _ = (m : PowerSeries ℚ) *
-            ((poly3 (PowerSeries.X : PowerSeries ℚ)) ^ (n * (k + 1)) *
-              (poly3 (PowerSeries.X : PowerSeries ℚ)) ^ (m - 1) *
-              (PowerSeries.derivative ℚ) (poly3 (PowerSeries.X : PowerSeries ℚ))) := by ring
+            ((poly3 (X : PowerSeries ℚ)) ^ (n * (k + 1)) *
+              (poly3 (X : PowerSeries ℚ)) ^ (m - 1) *
+              (derivative ℚ) (poly3 (X : PowerSeries ℚ))) := by ring
         _ = _ := by rw [← pow_add, show n * (k + 1) + (m - 1) = n * (k + 1) + m - 1 by omega]
     rw [hmul] at hA
-    have hB := PowerSeries.coeff_derivative ((poly3 (PowerSeries.X : PowerSeries ℚ)) ^ t) k
+    have hB := coeff_derivative ((poly3 (X : PowerSeries ℚ)) ^ t) k
     rw [derivative_pow, mul_assoc] at hB
     change coeff k ((t : PowerSeries ℚ) * Q) = _ at hB
     have hC (r : ℕ) : (r : PowerSeries ℚ) = C (r : ℚ) := by simp
@@ -290,20 +278,20 @@ private lemma coeff_power_transport {n : ℕ} {P : PowerSeries ℚ}
     have hK : (k : ℚ) + 1 ≠ 0 := by positivity
     apply mul_right_cancel₀ hK
     change ((t : ℕ) : ℚ) * coeff (k + 1) (P ^ m) * ((k : ℚ) + 1) =
-      (m : ℚ) * coeff (k + 1) ((poly3 (PowerSeries.X : PowerSeries ℚ)) ^ t) * ((k : ℚ) + 1)
+      (m : ℚ) * coeff (k + 1) ((poly3 (X : PowerSeries ℚ)) ^ t) * ((k : ℚ) + 1)
     linear_combination -(t : ℚ) * hA + (m : ℚ) * hB
 
-private lemma coeff_one_add_X (N k : ℕ) :
+lemma coeff_one_add_X (N k : ℕ) :
     coeff k ((1 + X : PowerSeries ℚ) ^ N) = (N.choose k : ℚ) := by
   have h : (1 + X : PowerSeries ℚ) ^ N =
       (((1 : Polynomial ℚ) + Polynomial.X) ^ N).toPowerSeries := by simp
   rw [h, Polynomial.coeff_coe, Polynomial.coeff_one_add_X_pow]
 
-private lemma coeff_poly3 (N k : ℕ) :
-    coeff k ((poly3 (PowerSeries.X : PowerSeries ℚ)) ^ N) =
-      ∑ j ∈ Finset.range (k + 1),
+lemma coeff_poly3 (N k : ℕ) :
+    coeff k ((poly3 (X : PowerSeries ℚ)) ^ N) =
+      ∑ j ∈ range (k + 1),
         (-2 : ℚ) ^ j * (N.choose j : ℚ) * ((3 * N - 2 * j).choose (k - j) : ℚ) := by
-  have hbase : poly3 (PowerSeries.X : PowerSeries ℚ) =
+  have hbase : poly3 (X : PowerSeries ℚ) =
       (1 + (X : PowerSeries ℚ)) ^ 3 + (-2 * X * (1 + X)) := by
     unfold poly3
     ring
@@ -314,8 +302,7 @@ private lemma coeff_poly3 (N k : ℕ) :
   change (∑ j ∈ range (N + 1), term j) = _
   let s := range (max N k + 1)
   have hleft (j : ℕ) (hj : j ∉ range (N + 1)) : term j = 0 := by
-    have h : N < j := by simpa [mem_range] using hj
-    simp [term, Nat.choose_eq_zero_of_lt h]
+    simp [term, Nat.choose_eq_zero_of_lt (show N < j by simpa using hj)]
   have hright (j : ℕ) (hj : j ∉ range (k + 1)) : term j = 0 := by
     have h : k < j := by simpa [mem_range] using hj
     dsimp only [term]
@@ -349,17 +336,16 @@ private lemma coeff_poly3 (N k : ℕ) :
     dsimp only [B]
     rw [coeff_one_add_X]
     ring
-  · have hz := Nat.choose_eq_zero_of_lt (show N < j by omega)
-    simp [term, hz]
+  · simp [term, Nat.choose_eq_zero_of_lt (show N < j by omega)]
 
-private lemma coeff_P_pow (n : ℕ) {P : PowerSeries ℚ}
+lemma coeff_P_pow (n : ℕ) {P : PowerSeries ℚ}
     (hP : P = 1 + X * P ^ n + X ^ 2 * P ^ (2 * n) + X ^ 3 * P ^ (3 * n))
     (m k : ℕ) (hm : 0 < m) :
-    coeff k (P ^ m) = OMA.S_oeis_a262082.B m n k := by
+    coeff k (P ^ m) = B m n k := by
   have h := coeff_power_transport hP m k hm
   rw [coeff_poly3] at h
   have ht : ((n * k + m : ℕ) : ℚ) ≠ 0 := by exact_mod_cast (show n * k + m ≠ 0 by omega)
-  unfold OMA.S_oeis_a262082.B
+  unfold B
   apply mul_left_cancel₀ ht
   rw [h]
   have hsum : (∑ j ∈ range (k + 1),
@@ -373,21 +359,11 @@ private lemma coeff_P_pow (n : ℕ) {P : PowerSeries ℚ}
   push_cast
   field_simp
 
-private lemma main_proof : ∀ n : ℕ, ∀ P : PowerSeries ℚ,
-    P = 1 + X * P ^ n + X ^ 2 * P ^ (2 * n) + X ^ 3 * P ^ (3 * n) →
-      (∀ k : ℕ, coeff k P = 1 / ((n * k + 1 : ℕ) : ℚ) * ∑ j ∈ Finset.range (k + 1),
-        (-2 : ℚ) ^ j * ((n * k + 1).choose j : ℚ) * ((3 * n * k + 3 - 2 * j).choose (k - j) : ℚ)) ∧
-      (0 < n → ∀ m : ℕ, 0 < m → ∀ k : ℕ, coeff k (P ^ m) = OMA.S_oeis_a262082.B m n k) := by
-  intro n P hP
-  refine ⟨?_, ?_⟩
-  · intro k
-    have h1 := coeff_P_pow n hP 1 k one_pos
-    simp only [pow_one, OMA.S_oeis_a262082.B, Nat.cast_one, mul_one] at h1
-    simpa only [Nat.cast_add, Nat.cast_mul, Nat.cast_one, show (3 : ℕ) * 1 = 3 from rfl] using h1
-  · intro _ m hm k
-    exact coeff_P_pow n hP m k hm
-
 end OMA.P_oeis_a262082
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a262082.main :=
-  OMA.P_oeis_a262082.main_proof
+theorem OMA.solution : type_of% @OMA.S_oeis_a262082.main := by
+  intro n P hP
+  refine ⟨fun k => ?_, fun _ m hm k => OMA.P_oeis_a262082.coeff_P_pow n hP m k hm⟩
+  have h1 := OMA.P_oeis_a262082.coeff_P_pow n hP 1 k one_pos
+  simp only [pow_one, OMA.S_oeis_a262082.B, Nat.cast_one, mul_one] at h1
+  simpa only [Nat.cast_add, Nat.cast_mul, Nat.cast_one, show (3 : ℕ) * 1 = 3 from rfl] using h1
