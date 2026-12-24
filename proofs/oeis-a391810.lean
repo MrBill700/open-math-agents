@@ -73,34 +73,19 @@ theorem one_sub_mono_ne (a : ℤ) (ha : a ≠ 0) : 1 - mono a ≠ 0 := by
   rw [h, HahnSeries.coeff_zero, if_pos rfl, if_neg (Ne.symm ha)] at h0
   norm_num at h0
 
-theorem order_one_sub_mono_pos (a : ℤ) (ha : 0 < a) : (1 - mono a).order = 0 := by
+theorem order_one_sub_mono (a : ℤ) (ha : a ≠ 0) : (1 - mono a).order = min 0 a := by
   apply le_antisymm
   · apply HahnSeries.order_le_of_coeff_ne_zero
-    rw [coeff_one_sub_mono, if_pos rfl, if_neg (Ne.symm ha.ne')]
-    norm_num
-  · rw [HahnSeries.le_order_iff_forall (one_sub_mono_ne a ha.ne')]
+    rw [coeff_one_sub_mono]
+    rcases lt_or_gt_of_ne ha with h | h
+    · rw [min_eq_right (le_of_lt h), if_neg (ne_of_lt h), if_pos rfl]
+      norm_num
+    · rw [min_eq_left (le_of_lt h), if_pos rfl, if_neg (ne_of_lt h)]
+      norm_num
+  · rw [HahnSeries.le_order_iff_forall (one_sub_mono_ne a ha)]
     intro j hj
-    rw [coeff_one_sub_mono, if_neg hj.ne, if_neg (by omega)]
+    rw [coeff_one_sub_mono, if_neg (by omega), if_neg (by omega)]
     norm_num
-
-theorem order_one_sub_mono_neg (a : ℤ) (ha : a < 0) : (1 - mono a).order = a := by
-  apply le_antisymm
-  · apply HahnSeries.order_le_of_coeff_ne_zero
-    rw [coeff_one_sub_mono, if_neg ha.ne, if_pos rfl]
-    norm_num
-  · rw [HahnSeries.le_order_iff_forall (one_sub_mono_ne a ha.ne)]
-    intro j hj
-    rw [coeff_one_sub_mono, if_neg (by omega), if_neg hj.ne]
-    norm_num
-
-theorem order_pow' (y : LaurentSeries ℚ) (hy : y ≠ 0) (N : ℕ) :
-    (y ^ N).order = (N : ℤ) * y.order := by
-  induction N with
-  | zero => simp
-  | succ N ih =>
-    rw [pow_succ, HahnSeries.order_mul (pow_ne_zero _ hy) hy, ih]
-    push_cast
-    ring
 
 theorem order_inv' (y : LaurentSeries ℚ) (hy : y ≠ 0) : (y⁻¹).order = -y.order := by
   have h := HahnSeries.order_mul hy (inv_ne_zero hy)
@@ -110,9 +95,8 @@ theorem order_inv' (y : LaurentSeries ℚ) (hy : y ≠ 0) : (y⁻¹).order = -y.
 theorem order_zpow' (y : LaurentSeries ℚ) (hy : y ≠ 0) (z : ℤ) :
     (y ^ z).order = z * y.order := by
   rcases z with N | N
-  · rw [ofNat_eq_natCast, zpow_natCast]
-    exact order_pow' y hy N
-  · rw [zpow_negSucc, order_inv' _ (pow_ne_zero _ hy), order_pow' y hy, negSucc_eq]
+  · rw [ofNat_eq_natCast, zpow_natCast, HahnSeries.order_pow, nsmul_eq_mul]
+  · rw [zpow_negSucc, order_inv' _ (pow_ne_zero _ hy), HahnSeries.order_pow, nsmul_eq_mul, negSucc_eq]
     push_cast
     ring
 
@@ -124,32 +108,28 @@ theorem order_term (n : ℕ) (j : ℤ) (hj : j ≠ 0) :
   rw [term_eq, HahnSeries.order_mul (mono_ne j) (zpow_ne_zero _ (one_sub_mono_ne j hj)),
     order_zpow' _ (one_sub_mono_ne j hj), HahnSeries.order_single one_ne_zero]
 
-/-- Summands with j ≥ 1 have no terms at nonpositive exponents. -/
-theorem coeff_term_pos (n : ℕ) (j e : ℤ) (hj : 0 < j) (he : e ≤ 0) : (term n j).coeff e = 0 := by
+/-- Summands with j ≥ 1 or j ≤ -(n+2) have no terms at nonpositive exponents. -/
+theorem coeff_term_out (n : ℕ) (j e : ℤ) (hj : 0 < j ∨ j < -((n : ℤ) + 1)) (he : e ≤ 0) :
+    (term n j).coeff e = 0 := by
   apply HahnSeries.coeff_eq_zero_of_lt_order
-  rw [order_term n j hj.ne', order_one_sub_mono_pos j hj]
-  omega
+  rw [order_term n j (by omega), order_one_sub_mono j (by omega)]
+  rcases hj with h | h
+  · rw [min_eq_left h.le]
+    omega
+  · rw [min_eq_right (by omega)]
+    nlinarith
 
 /-- The summand with j = 0 vanishes for n ≥ 1. -/
 theorem term_zero (n : ℕ) (hn : 1 ≤ n) : term n 0 = 0 := by
   rw [term_eq, add_zero, mono, HahnSeries.single_zero_one, sub_self, one_mul,
     zero_zpow _ (by exact_mod_cast (show n ≠ 0 by omega))]
 
-/-- Summands with j ≤ -(n+2) have no terms at nonpositive exponents. -/
-theorem coeff_term_far (n : ℕ) (j e : ℤ) (hj : j < -((n : ℤ) + 1)) (he : e ≤ 0) :
-    (term n j).coeff e = 0 := by
-  apply HahnSeries.coeff_eq_zero_of_lt_order
-  rw [order_term n j (by omega), order_one_sub_mono_neg j (by omega)]
-  nlinarith
-
 /-- The summand with j = -(n+1) is (1 - x^(-(n+1)))⁻¹ - 1. -/
 theorem term_boundary (n : ℕ) :
     term n (-((n : ℤ) + 1)) = (1 - mono (-((n : ℤ) + 1)))⁻¹ - 1 := by
   have hw := one_sub_mono_ne (-((n : ℤ) + 1)) (by omega)
   rw [term_eq, show (n : ℤ) + -((n : ℤ) + 1) = -1 by ring, zpow_neg_one]
-  generalize mono (-((n : ℤ) + 1)) = s at hw ⊢
-  calc s * (1 - s)⁻¹ = (1 - s)⁻¹ - (1 - s) * (1 - s)⁻¹ := by ring
-    _ = (1 - s)⁻¹ - 1 := by rw [mul_inv_cancel₀ hw]
+  linear_combination -mul_inv_cancel₀ hw
 
 theorem coeff_term_boundary (n k : ℕ) :
     (term n (-((n : ℤ) + 1))).coeff (-(k : ℤ)) = -(if k = 0 then 1 else 0) := by
@@ -157,7 +137,7 @@ theorem coeff_term_boundary (n k : ℕ) :
   rw [term_boundary, HahnSeries.coeff_sub, HahnSeries.coeff_one,
     HahnSeries.coeff_eq_zero_of_lt_order]
   · simp
-  · rw [order_inv' _ hw, order_one_sub_mono_neg _ (by omega)]
+  · rw [order_inv' _ hw, order_one_sub_mono _ (by omega)]
     omega
 
 /-- The summand with j = -(m+1), for m < n, as a finite sum of monomials (binomial theorem). -/
@@ -167,25 +147,16 @@ theorem term_mid (n m : ℕ) (hm : m < n) :
         ((-1 : ℚ) ^ i * ((n - (m + 1)).choose i : ℚ)) := by
   rw [term_eq, show (n : ℤ) + -((m : ℤ) + 1) = ((n - (m + 1) : ℕ) : ℤ) by omega, zpow_natCast,
     sub_eq_neg_add, add_pow, mul_sum]
-  apply sum_congr rfl
-  intro i _
+  refine sum_congr rfl fun i _ => ?_
   rw [one_pow, mul_one, mono, ← HahnSeries.single_neg, HahnSeries.single_pow,
     ← HahnSeries.single_zero_natCast, HahnSeries.single_mul_single, HahnSeries.single_mul_single]
-  congr 1
-  · push_cast
-    ring_nf
-  · ring
+  congr 1 <;> push_cast <;> ring_nf
 
 theorem coeff_term_mid (n m k : ℕ) (hm : m < n) :
     (term n (-((m : ℤ) + 1))).coeff (-(k : ℤ)) = ∑ i ∈ range (n - (m + 1) + 1),
       (if (m + 1) * (i + 1) = k then (-1 : ℚ) ^ i * ((n - (m + 1)).choose i : ℚ) else 0) := by
   rw [term_mid n m hm, HahnSeries.coeff_sum]
-  apply sum_congr rfl
-  intro i _
-  rw [HahnSeries.coeff_single]
-  congr 1
-  apply propext
-  rw [neg_inj, Nat.cast_inj, eq_comm]
+  exact sum_congr rfl fun i _ => by simp only [HahnSeries.coeff_single, neg_inj, Nat.cast_inj, @eq_comm _ k]
 
 /-- The coefficient of y^k in -1 + Σ_{m<n} y^(m+1) (1 - y^(m+1))^(n-(m+1)):
 -[k = 0] + Σ_{m<n} Σ_{i ≤ n-(m+1)} [(m+1)(i+1) = k] (-1)^i C(n-(m+1), i). -/
@@ -203,11 +174,11 @@ theorem support_subset (n k : ℕ) (hn : 1 ≤ n) :
   refine ⟨(-j - 1).toNat, ?_, ?_⟩
   · rw [mem_coe, mem_range]
     by_contra h
-    exact hj (coeff_term_far n j _ (by omega) (by omega))
+    exact hj (coeff_term_out n j _ (by omega) (by omega))
   · have h1 : j < 0 := by
       by_contra h
       rcases lt_or_eq_of_le (not_lt.mp h) with h | h
-      · exact hj (coeff_term_pos n j _ h (by omega))
+      · exact hj (coeff_term_out n j _ (Or.inl h) (by omega))
       · subst h; exact hj (by rw [term_zero n hn, HahnSeries.coeff_zero])
     omega
 
@@ -215,9 +186,7 @@ theorem T_eq (n k : ℕ) (hn : 1 ≤ n) : T n k = c n k := by
   rw [T, coeffS, finsum_eq_sum_of_support_subset _ (support_subset n k hn), sum_image]
   · rw [sum_range_succ, coeff_term_boundary, c, sub_eq_add_neg]
     congr 1
-    apply sum_congr rfl
-    intro m hm
-    exact coeff_term_mid n m k (mem_range.mp hm)
+    exact sum_congr rfl fun m hm => coeff_term_mid n m k (mem_range.mp hm)
   · intro a _ b _ h
     simp only at h
     omega
@@ -225,11 +194,8 @@ theorem T_eq (n k : ℕ) (hn : 1 ≤ n) : T n k = c n k := by
 /-! ### The truncation at k = floor((n+1)/2)^2 -/
 
 theorem prod_le (a b q : ℕ) (h : a + b ≤ 2 * q) : a * b ≤ q ^ 2 := by
-  have h' : (a : ℤ) + b ≤ 2 * q := by exact_mod_cast h
-  have h2 : (0 : ℤ) ≤ (2 * q - (a + b)) * (2 * q + (a + b)) :=
-    mul_nonneg (by linarith) (by positivity)
-  have : (a : ℤ) * b ≤ (q : ℤ) ^ 2 := by nlinarith [sq_nonneg ((a : ℤ) - b)]
-  exact_mod_cast this
+  zify at h ⊢
+  nlinarith [sq_nonneg ((a : ℤ) - b)]
 
 theorem moment_expand (n : ℕ) (w : ℕ → ℚ) :
     ∑ k ∈ range (((n + 1) / 2) ^ 2 + 1), w k * c n k =
@@ -356,10 +322,7 @@ theorem S_succ (r e : ℕ) : S r (e + 1) =
     ∑ i ∈ range (e + 1), (-1 : ℚ) ^ i * (e.choose i : ℚ) *
       (((i : ℚ) + 1) ^ r - ((i : ℚ) + 2) ^ r) := by
   rw [S, pascal e (fun i => ((i : ℚ) + 1) ^ r)]
-  apply sum_congr rfl
-  intro i _
-  push_cast
-  ring
+  exact sum_congr rfl fun i _ => by push_cast; ring
 
 theorem S0 (e : ℕ) : S 0 e = if e = 0 then 1 else 0 := by
   cases e with
@@ -406,11 +369,7 @@ theorem inner_eq (r m e : ℕ) :
         (((m + 1) * (i + 1) : ℕ) : ℚ) ^ r * ((-1 : ℚ) ^ i * (e.choose i : ℚ)) =
       ((m : ℚ) + 1) ^ r * S r e := by
   rw [S, mul_sum]
-  apply sum_congr rfl
-  intro i _
-  push_cast
-  rw [mul_pow]
-  ring
+  exact sum_congr rfl fun i _ => by push_cast; rw [mul_pow]; ring
 
 theorem reflect_sum (r n : ℕ) :
     ∑ m ∈ range n, ((m : ℚ) + 1) ^ r * S r (n - (m + 1)) =
@@ -421,9 +380,9 @@ theorem reflect_sum (r n : ℕ) :
   have hm' := mem_range.mp hm
   have h1 : n - (n - 1 - m + 1) = m := by omega
   have h2 : ((n - 1 - m : ℕ) : ℚ) + 1 = (n : ℚ) - m := by
-    have h3 : (n - 1 - m) + 1 + m = n := by omega
-    have h4 : ((n - 1 - m : ℕ) : ℚ) + 1 + m = n := by exact_mod_cast h3
-    linarith
+    rw [Nat.cast_sub (show m ≤ n - 1 by omega), Nat.cast_sub (show 1 ≤ n by omega)]
+    push_cast
+    ring
   rw [h1, h2]
 
 theorem moment_c (r n : ℕ) :
@@ -434,17 +393,13 @@ theorem moment_c (r n : ℕ) :
   beta_reduce at h1 h2
   rw [h1, h2, Nat.cast_zero, ← reflect_sum]
   congr 1
-  apply sum_congr rfl
-  intro m _
-  exact inner_eq r m (n - (m + 1))
+  exact sum_congr rfl fun m _ => inner_eq r m (n - (m + 1))
 
 theorem sum_T (r n : ℕ) (hn : 1 ≤ n) :
     ∑ k ∈ Finset.Icc 0 (((n + 1) / 2) ^ 2), ((k : ℕ) : ℚ) ^ r * T n k =
       (∑ m ∈ range n, ((n : ℚ) - m) ^ r * S r m) - (0 : ℚ) ^ r := by
   rw [← range_succ_eq_Icc_zero, ← moment_c]
-  apply sum_congr rfl
-  intro k _
-  rw [T_eq n k hn]
+  exact sum_congr rfl fun k _ => by rw [T_eq n k hn]
 
 theorem eval0 (n : ℕ) (hn : 1 ≤ n) : ∑ m ∈ range n, ((n : ℚ) - m) ^ 0 * S 0 m = 1 := by
   obtain ⟨N, rfl⟩ : ∃ N, n = N + 1 := ⟨n - 1, by omega⟩
@@ -486,15 +441,10 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a391810.main := by
   refine ⟨fun n hn => ?_, fun n hn => ?_, fun n hn => ?_⟩
   · have h := LaneBA391810.sum_T 0 n hn
     rw [LaneBA391810.eval0 n hn] at h
-    simp only [pow_zero, one_mul] at h
-    rw [h]
-    norm_num
+    simpa using h
   · have h := LaneBA391810.sum_T 1 n hn
     rw [LaneBA391810.eval1 n hn] at h
-    simp only [pow_one] at h
-    rw [h]
-    norm_num
+    simpa using h
   · have h := LaneBA391810.sum_T 2 n (by omega)
     rw [LaneBA391810.eval2 n hn] at h
-    rw [h]
-    norm_num
+    simpa using h
