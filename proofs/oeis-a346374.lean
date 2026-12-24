@@ -75,18 +75,7 @@ lemma W_zero_right (m : ℕ) : W m 0 = 1 := by
   cases m <;> simp [W, D1, D_zero_right]
 
 lemma W_rec (m d : ℕ) : W (m + 1) (d + 1) = W m (d + 1) + W (m + 1) d + W m d := by
-  rcases m with _ | k
-  · rcases d with _ | e
-    · simp [W, D1, D_zero_left]
-    · simp [W, D1, D_zero_left]
-  · rcases d with _ | e
-    · have := D_succ k 0
-      simp only [W, D1, D_zero_right] at this ⊢
-      omega
-    · have h1 := D_succ k (e + 1)
-      have h2 := D_succ k e
-      simp only [W, D1]
-      omega
+  rcases m with _ | k <;> rcases d with _ | e <;> simp [W, D1, D_zero_left, D_zero_right, D_succ] <;> omega
 
 lemma H_rec (m n : ℕ) : H (m + 1) (n + 1) = H m (n + 1) + H (m + 1) n + H m n := by
   unfold H
@@ -95,12 +84,7 @@ lemma H_rec (m n : ℕ) : H (m + 1) (n + 1) = H m (n + 1) + H (m + 1) n + H m n 
   ring
 
 lemma E_rec (m n : ℕ) : E (m + 1) (n + 1) = E m (n + 1) + E (m + 1) n + E m n := by
-  rcases m with _ | k <;> rcases n with _ | e
-  · simp [E, D_zero_left]
-  · simp [E, D_zero_left]
-  · simp [E, D_zero_right]
-  · simp only [E]
-    exact D_succ k e
+  rcases m with _ | k <;> rcases n with _ | e <;> simp [E, D_zero_left, D_zero_right, D_succ]
 
 lemma H_zero_right (m : ℕ) : H m 0 = 0 := by
   simp [H]
@@ -186,65 +170,52 @@ theorem D_bound {n j : ℕ} (hjn : j ≤ n) :
 theorem E_bound {n j : ℕ} (hjn : j ≤ n) :
     (n + 1 - j).factorial * (D n j + D1 n j) * j.factorial ≤ (n + 1).factorial * (2 * 32 ^ j) := by
   have h1 := D_bound hjn
-  have h16 : 16 ^ j ≤ 32 ^ j := Nat.pow_le_pow_left (by norm_num) j
   rcases j with _ | k
   · simp only [D1, add_zero]
     calc _ ≤ (n + 1).factorial * 16 ^ 0 := h1
       _ ≤ _ := by simp; omega
   · simp only [D1]
-    have h2 := D_bound (n := n) (j := k) (by omega)
-    have hf : (n + 1 - (k + 1)).factorial ≤ (n + 1 - k).factorial :=
-      Nat.factorial_le (by omega)
-    have hk : k + 1 ≤ 2 ^ k := Nat.lt_two_pow_self
-    have h3 : (n + 1 - (k + 1)).factorial * D n k * (k + 1).factorial ≤
-        (n + 1).factorial * 32 ^ (k + 1) := by
-      calc (n + 1 - (k + 1)).factorial * D n k * (k + 1).factorial
-          = (k + 1) * ((n + 1 - (k + 1)).factorial * D n k * k.factorial) := by
-            rw [Nat.factorial_succ]; ring
-        _ ≤ 2 ^ k * ((n + 1 - k).factorial * D n k * k.factorial) := by gcongr
-        _ ≤ 2 ^ k * ((n + 1).factorial * 16 ^ k) := by gcongr
-        _ = (n + 1).factorial * 32 ^ k := by
-          rw [show (32 : ℕ) = 2 * 16 by norm_num, mul_pow]; ring
-        _ ≤ (n + 1).factorial * 32 ^ (k + 1) := by
-          gcongr <;> norm_num
+    have hf : (n + 1 - (k + 1)).factorial ≤ (n + 1 - k).factorial := Nat.factorial_le (by omega)
+    have hX : (n + 1 - (k + 1)).factorial * D n k * k.factorial ≤ (n + 1).factorial * 16 ^ k :=
+      le_trans (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ hf)) (D_bound (by omega))
+    have hA : (k + 1) * 16 ^ k ≤ 32 ^ k := by
+      calc (k + 1) * 16 ^ k ≤ 2 ^ k * 16 ^ k := Nat.mul_le_mul_right _ Nat.lt_two_pow_self
+        _ = 32 ^ k := by rw [← mul_pow]; norm_num
+    have hB : 16 ^ k ≤ 32 ^ k := Nat.pow_le_pow_left (by norm_num) k
     calc (n + 1 - (k + 1)).factorial * (D n (k + 1) + D n k) * (k + 1).factorial
         = (n + 1 - (k + 1)).factorial * D n (k + 1) * (k + 1).factorial +
-          (n + 1 - (k + 1)).factorial * D n k * (k + 1).factorial := by ring
-      _ ≤ (n + 1).factorial * 16 ^ (k + 1) + (n + 1).factorial * 32 ^ (k + 1) := by gcongr
-      _ ≤ (n + 1).factorial * 32 ^ (k + 1) + (n + 1).factorial * 32 ^ (k + 1) := by gcongr
-      _ = _ := by ring
+          (k + 1) * ((n + 1 - (k + 1)).factorial * D n k * k.factorial) := by
+          rw [Nat.factorial_succ]; ring
+      _ ≤ (n + 1).factorial * 16 ^ (k + 1) + (k + 1) * ((n + 1).factorial * 16 ^ k) := by gcongr
+      _ = (n + 1).factorial * (16 ^ (k + 1) + (k + 1) * 16 ^ k) := by ring
+      _ ≤ (n + 1).factorial * (2 * 32 ^ (k + 1)) := by
+          gcongr; rw [pow_succ 16, pow_succ 32]; nlinarith [Nat.zero_le (32 ^ k)]
 
 theorem P_tendsto {i j : ℕ} (hij : i < j) :
     Tendsto (fun n : ℕ => (n.choose i : ℝ) * (n + 1 - j).factorial / (n + 1).factorial)
       atTop (𝓝 0) := by
-  have hup : Tendsto (fun n : ℕ => 1 / ((n : ℝ) + 1)) atTop (𝓝 0) :=
-    tendsto_one_div_add_atTop_nhds_zero_nat
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hup
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds tendsto_one_div_add_atTop_nhds_zero_nat
     (Eventually.of_forall fun n => by positivity) ?_
   filter_upwards [eventually_ge_atTop j] with n hn
   have hc := Nat.choose_mul_factorial_mul_factorial (n := n) (k := i) (by omega)
   have hf : (n + 1 - j).factorial ≤ (n - i).factorial := Nat.factorial_le (by omega)
   have hN : (n + 1).factorial = (n + 1) * n.factorial := Nat.factorial_succ n
+  have k1 : n.choose i * (n + 1 - j).factorial ≤ n.factorial := by
+    rw [← hc, mul_assoc]
+    exact Nat.mul_le_mul_left _ (hf.trans (Nat.le_mul_of_pos_left _ (Nat.factorial_pos i)))
   have key : n.choose i * (n + 1 - j).factorial * (n + 1) ≤ (n + 1).factorial := by
-    calc n.choose i * (n + 1 - j).factorial * (n + 1)
-        ≤ n.choose i * (n - i).factorial * (n + 1) := by gcongr
-      _ ≤ n.choose i * i.factorial * (n - i).factorial * (n + 1) := by
-        gcongr; nth_rw 1 [← mul_one (n.choose i)]; gcongr; exact Nat.factorial_pos i
-      _ = (n + 1).factorial := by rw [hc, hN]; ring
+    rw [hN, mul_comm (n + 1)]; exact Nat.mul_le_mul_right _ k1
   have key' : (n.choose i : ℝ) * (n + 1 - j).factorial * ((n : ℝ) + 1) ≤ (n + 1).factorial := by
     exact_mod_cast key
-  have hpos : (0 : ℝ) < (n + 1).factorial := by positivity
-  rw [div_le_div_iff₀ hpos (by positivity)]
+  rw [div_le_div_iff₀ (by positivity) (by positivity)]
   linarith
 
 theorem Q_tendsto (j : ℕ) :
     Tendsto (fun n : ℕ => (n.choose j : ℝ) * (n + 1 - j).factorial / (n + 1).factorial)
       atTop (𝓝 (1 / j.factorial)) := by
-  have h0 : Tendsto (fun n : ℕ => 1 / ((n : ℝ) + 1)) atTop (𝓝 0) :=
-    tendsto_one_div_add_atTop_nhds_zero_nat
   have hlim : Tendsto (fun n : ℕ => (1 - (j : ℝ) * (1 / ((n : ℝ) + 1))) / j.factorial) atTop
       (𝓝 ((1 - (j : ℝ) * 0) / j.factorial)) :=
-    ((tendsto_const_nhds.sub (tendsto_const_nhds.mul h0))).div_const _
+    ((tendsto_const_nhds.sub (tendsto_const_nhds.mul tendsto_one_div_add_atTop_nhds_zero_nat))).div_const _
   rw [mul_zero, sub_zero] at hlim
   refine hlim.congr' ?_
   filter_upwards [eventually_ge_atTop j] with n hn
@@ -260,8 +231,6 @@ theorem Q_tendsto (j : ℕ) :
     have := congrArg (fun x : ℕ => (x : ℝ)) key
     push_cast [Nat.cast_sub (by omega : j ≤ n + 1)] at this
     linarith
-  have hpos : (0 : ℝ) < (n + 1).factorial := by positivity
-  have hpos2 : (0 : ℝ) < j.factorial := by positivity
   field_simp
   linarith
 
@@ -350,17 +319,13 @@ theorem v_tendsto : Tendsto (fun n : ℕ => (a (n + 1) : ℝ) / (n + 1).factoria
   have hsplit : ∀ n : ℕ, (a (n + 1) : ℝ) / (n + 1).factorial =
       (D n n : ℝ) / (n + 1).factorial + ∑' j, F n j := by
     intro n
-    rw [tsum_eq_sum (s := Finset.range (n + 1)) (fun b hb => by
-      simp only [Finset.mem_range, not_lt] at hb
-      simp only [hF]
-      rw [if_neg (by omega)])]
-    rw [a_formula]
+    rw [tsum_eq_sum (s := Finset.range (n + 1)) fun b hb => if_neg (by simp at hb; omega), a_formula]
     push_cast
     rw [add_div, Finset.mul_sum, Finset.sum_div]
     congr 1
     refine Finset.sum_congr rfl fun j hj => ?_
     simp only [Finset.mem_range] at hj
-    simp only [hF, if_pos (by omega : j ≤ n)]
+    simp only [if_pos (by omega : j ≤ n)]
     ring
   simp only [hsplit]
   simpa using Dnn_tendsto.add hT
@@ -381,20 +346,13 @@ theorem L_pos : 0 < ∑' j : ℕ, 2 * (2 ^ j / (j.factorial : ℝ) + 0) := by
 theorem solution : IsEquivalent atTop (fun n : ℕ => (a (n + 1) : ℝ) / a n) (fun n : ℕ => (n : ℝ)) := by
   apply isEquivalent_of_tendsto_one
   rw [← tendsto_add_atTop_iff_nat 1]
-  set L := ∑' j : ℕ, 2 * (2 ^ j / (j.factorial : ℝ) + 0) with hLdef
-  have hL : L ≠ 0 := L_pos.ne'
-  have hv := v_tendsto
-  rw [← hLdef] at hv
-  have hv1 := (tendsto_add_atTop_iff_nat 1).mpr hv
-  have h0 : Tendsto (fun n : ℕ => 1 / ((n : ℝ) + 1)) atTop (𝓝 0) :=
-    tendsto_one_div_add_atTop_nhds_zero_nat
-  have hlim := (hv1.div hv hL).mul (tendsto_const_nhds (x := (1 : ℝ)) |>.add h0)
-  rw [div_self hL, add_zero, mul_one] at hlim
+  have hlim := (((tendsto_add_atTop_iff_nat 1).mpr v_tendsto).div v_tendsto L_pos.ne').mul
+    (tendsto_const_nhds (x := (1 : ℝ)) |>.add tendsto_one_div_add_atTop_nhds_zero_nat)
+  rw [div_self L_pos.ne', add_zero, mul_one] at hlim
   refine hlim.congr fun m => ?_
   have ha1 : (0 : ℝ) < a (m + 1) := by exact_mod_cast a_succ_pos m
   have hf1 : ((m + 1 + 1).factorial : ℝ) = ((m : ℝ) + 1 + 1) * (m + 1).factorial := by
     rw [Nat.factorial_succ (m + 1)]; push_cast; ring
-  have hfp : (0 : ℝ) < (m + 1).factorial := by positivity
   simp only [Pi.div_apply]
   push_cast
   rw [hf1]
