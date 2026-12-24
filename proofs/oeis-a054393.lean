@@ -156,11 +156,7 @@ theorem hPhi_tail (m : ℕ) : Phi (m + 5) = X * (Phi (m + 6) + ∑ j ∈ range (
 theorem hPhi (i : ℕ) : Phi i = (if i = 0 then Ws else 0) +
     X * (Phi (i + 1) + (if i < 5 then Phi i else 0) + ∑ j ∈ range i, Phi j) := by
   match i with
-  | 0 => simp [Phi, Ws]; ring
-  | 1 => simp [Phi, Hs]; ring
-  | 2 => simp [Finset.sum_range_succ, Phi, Hs, G1, G2, G3]; ring
-  | 3 => simp [Finset.sum_range_succ, Phi, Hs, G1, G2, G3, G4]; ring
-  | 4 => simp [Finset.sum_range_succ, Phi, Hs, G1, G2, G3, G4]; ring
+  | 0 | 1 | 2 | 3 | 4 => simp [Finset.sum_range_succ, Phi, Ws, Hs, G1, G2, G3, G4] <;> ring
   | m + 5 =>
     have h1 : ¬ (m + 5 = 0) := by omega
     have h2 : ¬ (m + 5 < 5) := by omega
@@ -211,34 +207,10 @@ theorem hWA : Ws * Aser = Hs := by rw [Aser_eq]; exact WF0
 
 theorem dmul (p q : PowerSeries ℚ) :
     derivative ℚ (p * q) = p * derivative ℚ q + q * derivative ℚ p := by
-  simpa [smul_eq_mul] using Derivation.leibniz (derivative ℚ) p q
+  simp [smul_eq_mul, Derivation.leibniz]
 
-theorem d2 : derivative ℚ (2 : PowerSeries ℚ) = 0 := by
-  rw [show (2 : PowerSeries ℚ) = C (2 : ℚ) from rfl]; exact derivative_C
-
-theorem d3 : derivative ℚ (3 : PowerSeries ℚ) = 0 := by
-  rw [show (3 : PowerSeries ℚ) = C (3 : ℚ) from rfl]; exact derivative_C
-
-theorem d4 : derivative ℚ (4 : PowerSeries ℚ) = 0 := by
-  rw [show (4 : PowerSeries ℚ) = C (4 : ℚ) from rfl]; exact derivative_C
-
-theorem d5 : derivative ℚ (5 : PowerSeries ℚ) = 0 := by
-  rw [show (5 : PowerSeries ℚ) = C (5 : ℚ) from rfl]; exact derivative_C
-
-theorem d6 : derivative ℚ (6 : PowerSeries ℚ) = 0 := by
-  rw [show (6 : PowerSeries ℚ) = C (6 : ℚ) from rfl]; exact derivative_C
-
-theorem d10 : derivative ℚ (10 : PowerSeries ℚ) = 0 := by
-  rw [show (10 : PowerSeries ℚ) = C (10 : ℚ) from rfl]; exact derivative_C
-
-theorem dX2 : derivative ℚ (X ^ 2 : PowerSeries ℚ) = 2 * X := by
-  rw [sq, dmul, derivative_X]; ring
-
-theorem dX3 : derivative ℚ (X ^ 3 : PowerSeries ℚ) = 3 * X ^ 2 := by
-  rw [pow_succ, dmul, dX2, derivative_X]; ring
-
-theorem dX4 : derivative ℚ (X ^ 4 : PowerSeries ℚ) = 4 * X ^ 3 := by
-  rw [pow_succ, dmul, dX3, derivative_X]; ring
+theorem dnum (n : ℕ) [n.AtLeastTwo] : derivative ℚ (no_index (OfNat.ofNat n) : PowerSeries ℚ) = 0 :=
+  (derivative ℚ).map_natCast n
 
 theorem hd : X * (1 - X - 2 * X * sg) * derivative ℚ sg = sg := by
   have h := congrArg (derivative ℚ) hs
@@ -255,14 +227,14 @@ theorem Ws_eq : Ws = (1 - 6 * X + 10 * X ^ 2 - 4 * X ^ 3) +
 theorem dHs : derivative ℚ Hs = (-5 + 12 * X - 3 * X ^ 2) + (-1 + 8 * X - 9 * X ^ 2) * sg +
     (-X + 4 * X ^ 2 - 3 * X ^ 3) * derivative ℚ sg := by
   rw [Hs_eq, map_add, dmul]
-  simp only [map_add, map_sub, map_neg, dmul, derivative_X, derivative_one, d3, d4, d5, d6, d10, dX2, dX3]
+  simp [dnum]
   ring
 
 theorem dWs : derivative ℚ Ws = (-6 + 20 * X - 12 * X ^ 2) +
     (-1 + 10 * X - 18 * X ^ 2 + 4 * X ^ 3) * sg +
     (-X + 5 * X ^ 2 - 6 * X ^ 3 + X ^ 4) * derivative ℚ sg := by
   rw [Ws_eq, map_add, dmul]
-  simp only [map_add, map_sub, map_neg, dmul, derivative_X, derivative_one, d3, d4, d5, d6, d10, dX2, dX3, dX4]
+  simp [dnum]
   ring
 
 theorem ne_of_c0 (p : PowerSeries ℚ) (h : PowerSeries.constantCoeff p = 1) : p ≠ 0 := by
@@ -279,24 +251,22 @@ theorem Aser_ode :
   have hW2 := hWA
   rw [Ws_eq, Hs_eq] at hW2
   rw [Ws_eq] at hdiff
-  set c1 : PowerSeries ℚ := -1 + 10 * X - 35 * X ^ 2 + 44 * X ^ 3 + 10 * X ^ 4 - 55 * X ^ 5 + 22 * X ^ 6 - 3 * X ^ 7 with hc1
+  set c1 : PowerSeries ℚ := -1 + 10 * X - 35 * X ^ 2 + 44 * X ^ 3 + 10 * X ^ 4 - 55 * X ^ 5 + 22 * X ^ 6 - 3 * X ^ 7
   set D : PowerSeries ℚ := 1 - X - 2 * X * sg with hD
   set W : PowerSeries ℚ := (1 - 6 * X + 10 * X ^ 2 - 4 * X ^ 3) +
     (-X + 5 * X ^ 2 - 6 * X ^ 3 + X ^ 4) * sg with hW
   set Wd : PowerSeries ℚ := (-6 + 20 * X - 12 * X ^ 2) +
     (-1 + 10 * X - 18 * X ^ 2 + 4 * X ^ 3) * sg +
-    (-X + 5 * X ^ 2 - 6 * X ^ 3 + X ^ 4) * derivative ℚ sg with hWd
-  set c0 : PowerSeries ℚ := 3 - 23 * X + 50 * X ^ 2 + 6 * X ^ 3 - 116 * X ^ 4 + 82 * X ^ 5 - 3 * X ^ 6 - 3 * X ^ 7 with hc0
-  have key : X * D * W ^ 2 * ((-X + 10 * X ^ 2 - 35 * X ^ 3 + 44 * X ^ 4 + 10 * X ^ 5 - 55 * X ^ 6 + 22 * X ^ 7 - 3 * X ^ 8) *
-      derivative ℚ Aser + c0 * Aser +
-      (-3 + 21 * X - 39 * X ^ 2 - 15 * X ^ 3 + 85 * X ^ 4 - 43 * X ^ 5)) = 0 := by
-    linear_combination (c1 * X ^ 2 * D * W) * hdiff + (c0 * X * D * W - c1 * X ^ 2 * D * Wd) * hW2 +
-      ((-1) * X ^ 8 * sg ^ 0 + (10) * X ^ 9 * sg ^ 0 + (-35) * X ^ 10 * sg ^ 0 + (44) * X ^ 11 * sg ^ 0 + (10) * X ^ 12 * sg ^ 0 + (-55) * X ^ 13 * sg ^ 0 + (22) * X ^ 14 * sg ^ 0 + (-3) * X ^ 15 * sg ^ 0) * hd + ((5) * X ^ 8 * sg ^ 0 + (-44) * X ^ 9 * sg ^ 0 + (-6) * X ^ 9 * sg ^ 1 + (147) * X ^ 10 * sg ^ 0 + (46) * X ^ 10 * sg ^ 1 + (-232) * X ^ 11 * sg ^ 0 + (-128) * X ^ 11 * sg ^ 1 + (172) * X ^ 12 * sg ^ 0 + (152) * X ^ 12 * sg ^ 1 + (-60) * X ^ 13 * sg ^ 0 + (-64) * X ^ 13 * sg ^ 1 + (12) * X ^ 14 * sg ^ 0 + (20) * X ^ 14 * sg ^ 1) * hsrel
+    (-X + 5 * X ^ 2 - 6 * X ^ 3 + X ^ 4) * derivative ℚ sg
+  set c0 : PowerSeries ℚ := 3 - 23 * X + 50 * X ^ 2 + 6 * X ^ 3 - 116 * X ^ 4 + 82 * X ^ 5 - 3 * X ^ 6 - 3 * X ^ 7
   have hX : (X : PowerSeries ℚ) ≠ 0 := PowerSeries.X_ne_zero
   have hDne : D ≠ 0 := ne_of_c0 _ (by simp [hD])
   have hWne : W ≠ 0 := ne_of_c0 _ (by simp [hW])
   have hprod : X * D * W ^ 2 ≠ 0 := mul_ne_zero (mul_ne_zero hX hDne) (pow_ne_zero _ hWne)
-  exact (mul_eq_zero.mp key).resolve_left hprod
+  refine mul_left_cancel₀ hprod ?_
+  linear_combination (c1 * X ^ 2 * D * W) * hdiff + (c0 * X * D * W - c1 * X ^ 2 * D * Wd) * hW2 +
+      (X ^ 8 * (-1 + 10 * X - 35 * X ^ 2 + 44 * X ^ 3 + 10 * X ^ 4 - 55 * X ^ 5 + 22 * X ^ 6 - 3 * X ^ 7)) * hd + (X ^ 8 * (5 - 44 * X + 147 * X ^ 2 - 232 * X ^ 3 + 172 * X ^ 4 - 60 * X ^ 5 + 12 * X ^ 6 + sg * X * (-6 + 46 * X - 128 * X ^ 2 + 152 * X ^ 3 - 64 * X ^ 4 + 20 * X ^ 5))) *hsrel
+
 
 end A054393P
 
@@ -304,19 +274,19 @@ namespace A054393P
 
 open Finset PowerSeries OMA.S_oeis_a054393
 
-theorem coeff_dA (k n : ℕ) (hk : k ≤ n) :
+theorem coeff_dA (k n : ℕ) (hk1 : 1 ≤ k) (hk : k ≤ n) :
     PowerSeries.coeff n (X ^ k * derivative ℚ Aser) =
-      ((n - k : ℕ) + 1 : ℚ) * (a (n - k + 1) : ℚ) := by
+      ((n - k : ℕ) + 1 : ℚ) * (a (n - (k - 1)) : ℚ) := by
   rw [PowerSeries.coeff_X_pow_mul', if_pos hk, PowerSeries.coeff_derivative]
   simp only [Aser, PowerSeries.coeff_mk]
+  rw [show n - k + 1 = n - (k - 1) by omega]
   ring
 
 theorem coeff_dA8 (n : ℕ) (hn : 7 ≤ n) :
     PowerSeries.coeff n (X ^ 8 * derivative ℚ Aser) = ((n : ℚ) - 7) * (a (n - 7) : ℚ) := by
   by_cases h8 : 8 ≤ n
-  · rw [coeff_dA 8 n h8]
-    have e : n - 8 + 1 = n - 7 := by omega
-    rw [e, Nat.cast_sub h8]; push_cast; ring
+  · rw [coeff_dA 8 n (by omega) h8, Nat.cast_sub h8, show (8 - 1 : ℕ) = 7 from rfl]
+    push_cast; ring
   · have e : n = 7 := by omega
     subst e
     rw [PowerSeries.coeff_X_pow_mul', if_neg (by omega)]
@@ -351,23 +321,7 @@ theorem ode_split :
       PowerSeries.C (-15 : ℚ) * (X ^ 3 * 1) +
       PowerSeries.C (85 : ℚ) * (X ^ 4 * 1) +
       PowerSeries.C (-43 : ℚ) * (X ^ 5 * 1)) := by
-  have c3 : (3 : PowerSeries ℚ) = PowerSeries.C (3 : ℚ) := rfl
-  have c6 : (6 : PowerSeries ℚ) = PowerSeries.C (6 : ℚ) := rfl
-  have c10 : (10 : PowerSeries ℚ) = PowerSeries.C (10 : ℚ) := rfl
-  have c15 : (15 : PowerSeries ℚ) = PowerSeries.C (15 : ℚ) := rfl
-  have c21 : (21 : PowerSeries ℚ) = PowerSeries.C (21 : ℚ) := rfl
-  have c22 : (22 : PowerSeries ℚ) = PowerSeries.C (22 : ℚ) := rfl
-  have c23 : (23 : PowerSeries ℚ) = PowerSeries.C (23 : ℚ) := rfl
-  have c35 : (35 : PowerSeries ℚ) = PowerSeries.C (35 : ℚ) := rfl
-  have c39 : (39 : PowerSeries ℚ) = PowerSeries.C (39 : ℚ) := rfl
-  have c43 : (43 : PowerSeries ℚ) = PowerSeries.C (43 : ℚ) := rfl
-  have c44 : (44 : PowerSeries ℚ) = PowerSeries.C (44 : ℚ) := rfl
-  have c50 : (50 : PowerSeries ℚ) = PowerSeries.C (50 : ℚ) := rfl
-  have c55 : (55 : PowerSeries ℚ) = PowerSeries.C (55 : ℚ) := rfl
-  have c82 : (82 : PowerSeries ℚ) = PowerSeries.C (82 : ℚ) := rfl
-  have c85 : (85 : PowerSeries ℚ) = PowerSeries.C (85 : ℚ) := rfl
-  have c116 : (116 : PowerSeries ℚ) = PowerSeries.C (116 : ℚ) := rfl
-  simp only [map_neg, map_one, ← c3, ← c6, ← c10, ← c15, ← c21, ← c22, ← c23, ← c35, ← c39, ← c43, ← c44, ← c50, ← c55, ← c82, ← c85, ← c116]
+  simp only [map_neg, map_one, map_ofNat]
   ring
 
 theorem final (n : ℕ) (hn : 7 ≤ n) :
@@ -381,33 +335,8 @@ theorem final (n : ℕ) (hn : 7 ≤ n) :
         + 3 * (-(n : ℚ) + 6) * a (n - 7) = 0 := by
   have hode := congrArg (PowerSeries.coeff n) Aser_ode
   rw [ode_split, map_zero] at hode
-  simp only [map_add, PowerSeries.coeff_C_mul, mul_one] at hode
-  rw [coeff_dA 1 n (by omega), coeff_dA 2 n (by omega), coeff_dA 3 n (by omega), coeff_dA 4 n (by omega), coeff_dA 5 n (by omega), coeff_dA 6 n (by omega), coeff_dA 7 n (by omega), coeff_dA8 n hn,
-    coeff_A 0 n (by omega), coeff_A 1 n (by omega), coeff_A 2 n (by omega), coeff_A 3 n (by omega), coeff_A 4 n (by omega), coeff_A 5 n (by omega), coeff_A 6 n (by omega), coeff_A 7 n (by omega)] at hode
-  simp only [PowerSeries.coeff_X_pow] at hode
-  have e0 : n ≠ 0 := by omega
-  have e1 : n ≠ 1 := by omega
-  have e2 : n ≠ 2 := by omega
-  have e3 : n ≠ 3 := by omega
-  have e4 : n ≠ 4 := by omega
-  have e5 : n ≠ 5 := by omega
-  simp only [e0, e1, e2, e3, e4, e5, if_false, mul_zero, add_zero] at hode
-  have s1 : n - 1 + 1 = n := by omega
-  have s2 : n - 2 + 1 = n - 1 := by omega
-  have s3 : n - 3 + 1 = n - 2 := by omega
-  have s4 : n - 4 + 1 = n - 3 := by omega
-  have s5 : n - 5 + 1 = n - 4 := by omega
-  have s6 : n - 6 + 1 = n - 5 := by omega
-  have s7 : n - 7 + 1 = n - 6 := by omega
-  rw [s1, s2, s3, s4, s5, s6, s7, Nat.sub_zero] at hode
-  have c1 : ((n - 1 : ℕ) : ℚ) = (n : ℚ) - 1 := by rw [Nat.cast_sub (by omega)]; simp
-  have c2 : ((n - 2 : ℕ) : ℚ) = (n : ℚ) - 2 := by rw [Nat.cast_sub (by omega)]; simp
-  have c3 : ((n - 3 : ℕ) : ℚ) = (n : ℚ) - 3 := by rw [Nat.cast_sub (by omega)]; simp
-  have c4 : ((n - 4 : ℕ) : ℚ) = (n : ℚ) - 4 := by rw [Nat.cast_sub (by omega)]; simp
-  have c5 : ((n - 5 : ℕ) : ℚ) = (n : ℚ) - 5 := by rw [Nat.cast_sub (by omega)]; simp
-  have c6 : ((n - 6 : ℕ) : ℚ) = (n : ℚ) - 6 := by rw [Nat.cast_sub (by omega)]; simp
-  have c7 : ((n - 7 : ℕ) : ℚ) = (n : ℚ) - 7 := by rw [Nat.cast_sub (by omega)]; simp
-  rw [c1, c2, c3, c4, c5, c6, c7] at hode
+  have e : ∀ k, k ≤ 5 → n ≠ k := fun k hk => by omega
+  simp (disch := omega) only [e, coeff_dA, coeff_dA8, coeff_A, map_add, PowerSeries.coeff_C_mul, PowerSeries.coeff_X_pow, mul_one, Nat.cast_sub, Nat.cast_one, Nat.cast_ofNat, Nat.sub_zero, if_false, mul_zero, add_zero] at hode
   linear_combination hode
 
 end A054393P
