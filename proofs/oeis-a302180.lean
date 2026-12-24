@@ -9,7 +9,7 @@ namespace OMA.S_oeis_a302180
 
 /-! ### Free walks and the reflection principle -/
 
-/-- The ±1 sequences of length k with sum -u. -/
+/-- The +-1 sequences of length k with sum -u. -/
 def bin1 : ℕ → ℤ → ℤ
   | 0, u => if u = 0 then 1 else 0
   | k + 1, u => bin1 k (u + 1) + bin1 k (u - 1)
@@ -20,70 +20,39 @@ lemma bin1_neg : ∀ (k : ℕ) (u : ℤ), bin1 k (-u) = bin1 k u
     rw [bin1, bin1, show -u + 1 = -(u - 1) by ring, show -u - 1 = -(u + 1) by ring, bin1_neg k, bin1_neg k,
       add_comm]
 
-lemma bin1_high : ∀ (k q : ℕ), bin1 k (k + 2 * q + 2) = 0
-  | 0, q => by
-    rw [bin1, if_neg (by omega)]
-  | k + 1, q => by
-    rw [bin1, show ((k + 1 : ℕ) : ℤ) + 2 * q + 2 + 1 = k + 2 * ((q + 1 : ℕ) : ℤ) + 2 by push_cast; ring,
-      show ((k + 1 : ℕ) : ℤ) + 2 * q + 2 - 1 = k + 2 * (q : ℤ) + 2 by push_cast; ring, bin1_high k, bin1_high k,
-      add_zero]
+lemma bin1_high : ∀ (k : ℕ) (u : ℤ), (k : ℤ) < u → bin1 k u = 0
+  | 0, u, h => by rw [bin1, if_neg (by omega)]
+  | k + 1, u, h => by
+    rw [bin1, bin1_high k (u + 1) (by omega), bin1_high k (u - 1) (by omega), add_zero]
 
-lemma bin1_choose : ∀ (k p : ℕ), bin1 k (k - 2 * p) = k.choose p
-  | 0, p => by
-    rcases p with _ | p
-    · simp [bin1]
-    · rw [bin1, if_neg (by omega), Nat.choose_zero_succ, Nat.cast_zero]
-  | k + 1, p => by
-    rw [bin1]
-    rcases p with _ | p
-    · rw [show ((k + 1 : ℕ) : ℤ) - 2 * ((0 : ℕ) : ℤ) + 1 = k + 2 * ((0 : ℕ) : ℤ) + 2 by push_cast; ring,
-        show ((k + 1 : ℕ) : ℤ) - 2 * ((0 : ℕ) : ℤ) - 1 = k - 2 * ((0 : ℕ) : ℤ) by push_cast; ring,
-        bin1_high k, bin1_choose k]
-      simp
-    · rw [show ((k + 1 : ℕ) : ℤ) - 2 * ((p + 1 : ℕ) : ℤ) + 1 = k - 2 * (p : ℤ) by push_cast; ring,
-        show ((k + 1 : ℕ) : ℤ) - 2 * ((p + 1 : ℕ) : ℤ) - 1 = k - 2 * ((p + 1 : ℕ) : ℤ) by push_cast; ring,
-        bin1_choose k, bin1_choose k, Nat.choose_succ_succ', Nat.cast_add]
+lemma bin1_odd : ∀ (k : ℕ) (u : ℤ), (k + u) % 2 = 1 → bin1 k u = 0
+  | 0, u, h => by rw [bin1, if_neg (by omega)]
+  | k + 1, u, h => by
+    rw [bin1, bin1_odd k (u + 1) (by omega), bin1_odd k (u - 1) (by omega), add_zero]
 
-lemma bin1_odd : ∀ (k : ℕ) (j : ℤ), bin1 k (k - 2 * j - 1) = 0
-  | 0, j => by
-    rw [bin1, if_neg (by omega)]
-  | k + 1, j => by
-    rw [bin1, show ((k + 1 : ℕ) : ℤ) - 2 * j - 1 + 1 = k - 2 * (j - 1) - 1 by push_cast; ring,
-      show ((k + 1 : ℕ) : ℤ) - 2 * j - 1 - 1 = k - 2 * j - 1 by push_cast; ring, bin1_odd k, bin1_odd k,
-      add_zero]
+lemma bin1_choose : ∀ (k p : ℕ) (u : ℤ), u = k - 2 * p → bin1 k u = k.choose p
+  | 0, 0, u, h => by rw [bin1, if_pos (by omega)] <;> simp
+  | 0, p + 1, u, h => by rw [bin1, if_neg (by omega), Nat.choose_zero_succ] <;> simp
+  | k + 1, 0, u, h => by
+    rw [bin1, bin1_high k (u + 1) (by omega), bin1_choose k 0 (u - 1) (by omega)] <;> simp
+  | k + 1, p + 1, u, h => by
+    rw [bin1, bin1_choose k p (u + 1) (by omega), bin1_choose k (p + 1) (u - 1) (by omega),
+      Nat.choose_succ_succ', Nat.cast_add]
 
-/-- Free walks with the four steps ±x, ±y from (h, y) to the origin in k steps: in the coordinates
-x + y and x - y they are two independent ±1 walks. -/
+/-- Free walks with the four steps ±x, ±y from (h, y) to the origin in k steps. -/
 def P (k : ℕ) (h y : ℤ) : ℤ := bin1 k (h + y) * bin1 k (h - y)
 
-lemma P_succ (k : ℕ) (h y : ℤ) :
-    P (k + 1) h y = P k (h + 1) y + P k (h - 1) y + P k h (y + 1) + P k h (y - 1) := by
-  simp only [P, bin1]
-  rw [show h + 1 + y = h + y + 1 by ring, show h + 1 - y = h - y + 1 by ring,
-    show h - 1 + y = h + y - 1 by ring, show h - 1 - y = h - y - 1 by ring,
-    show h + (y + 1) = h + y + 1 by ring, show h - (y + 1) = h - y - 1 by ring,
-    show h + (y - 1) = h + y - 1 by ring, show h - (y - 1) = h - y + 1 by ring]
-  ring
+lemma P_negx (k : ℕ) (h y : ℤ) : P k (-h) y = P k h y := by
+  simp only [P]
+  rw [show -h + y = -(h - y) by ring, show -h - y = -(h + y) by ring, bin1_neg, bin1_neg, mul_comm]
 
-/-- The walks from (h, y) that keep x ≥ 0, by reflection in x = -1. -/
-def AB (k : ℕ) (h y : ℤ) : ℤ := P k h y - P k (h + 2) y
-
-lemma AB_succ (k : ℕ) (h y : ℤ) :
-    AB (k + 1) h y = AB k (h + 1) y + AB k (h - 1) y + AB k h (y + 1) + AB k h (y - 1) := by
-  simp only [AB, P_succ]
-  rw [show h + 2 + 1 = h + 1 + 2 by ring, show h + 2 - 1 = h + 1 by ring, show h - 1 + 2 = h + 1 by ring]
-  ring
-
-lemma AB_neg_one (k : ℕ) (y : ℤ) : AB k (-1) y = 0 := by
-  simp only [AB, P]
-  rw [show (-1 : ℤ) + y = -(1 - y) by ring, show (-1 : ℤ) - y = -(1 + y) by ring, bin1_neg, bin1_neg,
-    show (-1 : ℤ) + 2 = 1 by norm_num]
-  ring
+lemma P_negy (k : ℕ) (h y : ℤ) : P k h (-y) = P k h y := by
+  simp only [P]
+  rw [show h + -y = h - y by ring, show h - -y = h + y by ring, mul_comm]
 
 /-! ### Back to the origin: only even lengths of the x, y part -/
 
-/-- The 2D walks of type ab of length 2i: C(2i, i)^2 - C(2i, i+1)^2 = Cat(i) C(2i+1, i). -/
-def w (i : ℕ) : ℤ := ((2 * i).choose i : ℤ) ^ 2 - ((2 * i).choose (i + 1) : ℤ) ^ 2
+/-! ### Back to the origin: only even lengths of the x, y part -/
 
 lemma sum_even (g : ℕ → ℤ) (hg : ∀ i, g (2 * i + 1) = 0) :
     ∀ N : ℕ, ∑ k ∈ Finset.range (2 * N), g k = ∑ i ∈ Finset.range N, g (2 * i)
@@ -120,67 +89,40 @@ lemma T_succ (n : ℕ) (f : ℕ → ℤ) : T (n + 1) f = T n (fun k => f (k + 1)
 
 /-! ### The quadrant: reflection in x = -1 and in y = -1 -/
 
-lemma AB_neg (k : ℕ) (h y : ℤ) : AB k h (-y) = AB k h y := by
-  simp only [AB, P]
-  rw [show h + -y = h - y by ring, show h - -y = h + y by ring, show h + 2 + -y = h + 2 - y by ring,
-    show h + 2 - -y = h + 2 + y by ring]
-  ring
-
-/-- The walks from (h, y) that keep x ≥ 0 and y ≥ 0: the half-plane count reflected in y = -1. -/
-def QQ (k : ℕ) (h y : ℤ) : ℤ := AB k h y - AB k h (y + 2)
+/-- The walks from (h, y) that keep x ≥ 0 and y ≥ 0, by reflection in x = -1 and in y = -1. -/
+def QQ (k : ℕ) (h y : ℤ) : ℤ := P k h y - P k (h + 2) y - P k h (y + 2) + P k (h + 2) (y + 2)
 
 lemma QQ_succ (k : ℕ) (h y : ℤ) :
     QQ (k + 1) h y = QQ k (h + 1) y + QQ k (h - 1) y + QQ k h (y + 1) + QQ k h (y - 1) := by
-  simp only [QQ, AB_succ]
-  rw [show y + 2 + 1 = y + 1 + 2 by ring, show y + 2 - 1 = y + 1 by ring, show y - 1 + 2 = y + 1 by ring]
-  ring
+  simp only [QQ, P, bin1]
+  ring_nf
 
 lemma QQ_neg_one_x (k : ℕ) (y : ℤ) : QQ k (-1) y = 0 := by
-  simp [QQ, AB_neg_one]
+  rw [QQ, show (-1 : ℤ) + 2 = 1 by norm_num, P_negx k 1 y, P_negx k 1 (y + 2)]
+  ring
 
 lemma QQ_neg_one_y (k : ℕ) (h : ℤ) : QQ k h (-1) = 0 := by
-  rw [QQ, show (-1 : ℤ) + 2 = 1 by norm_num, AB_neg k h 1, sub_self]
+  rw [QQ, show (-1 : ℤ) + 2 = 1 by norm_num, P_negy k h 1, P_negy k (h + 2) 1]
+  ring
 
 /-- The quadrant walks of type aa of length 2i: C(2i, i)^2 - 2 C(2i, i+1)^2 + C(2i, i) C(2i, i+2), which is
 Cat(i) Cat(i+1). -/
 def q (i : ℕ) : ℤ :=
   ((2 * i).choose i : ℤ) ^ 2 - 2 * ((2 * i).choose (i + 1) : ℤ) ^ 2 +
-    ((2 * i).choose i : ℤ) * ((2 * i).choose (i + 2) : ℤ)
+    ((2 * i).choose i : ℤ) * ((2 * i).choose (i + 1 + 1) : ℤ)
 
 lemma QQ_even (i : ℕ) : QQ (2 * i) 0 0 = q i := by
-  have h0 : bin1 (2 * i) 0 = (2 * i).choose i := by
-    have := bin1_choose (2 * i) i
-    rwa [show ((2 * i : ℕ) : ℤ) - 2 * (i : ℤ) = 0 by push_cast; ring] at this
-  have hm2 : bin1 (2 * i) (-2) = (2 * i).choose (i + 1) := by
-    have := bin1_choose (2 * i) (i + 1)
-    rwa [show ((2 * i : ℕ) : ℤ) - 2 * ((i + 1 : ℕ) : ℤ) = -2 by push_cast; ring] at this
-  have h2 : bin1 (2 * i) 2 = (2 * i).choose (i + 1) := by
-    rw [← hm2, ← bin1_neg (2 * i) 2]
-  have h4 : bin1 (2 * i) 4 = (2 * i).choose (i + 2) := by
-    have := bin1_choose (2 * i) (i + 2)
-    rwa [show ((2 * i : ℕ) : ℤ) - 2 * ((i + 2 : ℕ) : ℤ) = -4 by push_cast; ring, bin1_neg] at this
-  have e : QQ (2 * i) 0 0 = bin1 (2 * i) 0 * bin1 (2 * i) 0 - bin1 (2 * i) 2 * bin1 (2 * i) 2 -
-      (bin1 (2 * i) 2 * bin1 (2 * i) (-2) - bin1 (2 * i) 4 * bin1 (2 * i) 0) := by
-    simp only [QQ, AB, P]
-    norm_num
-  rw [e, h0, h2, hm2, h4, q]
-  ring
+  have h0 := bin1_choose (2 * i) i 0 (by omega)
+  have h2 := bin1_choose (2 * i) (i + 1) (-2) (by omega)
+  have h4 := bin1_choose (2 * i) (i + 1 + 1) (-4) (by omega)
+  simp only [bin1_neg] at h2 h4
+  norm_num [QQ, P, bin1_neg, h0, h2, h4, q] <;> ring
 
 lemma QQ_odd (i : ℕ) : QQ (2 * i + 1) 0 0 = 0 := by
-  have hz : ∀ j : ℤ, bin1 (2 * i + 1) (2 * (i - j)) = 0 := fun j => by
-    have := bin1_odd (2 * i + 1) j
-    rwa [show ((2 * i + 1 : ℕ) : ℤ) - 2 * j - 1 = 2 * (i - j) by push_cast; ring] at this
-  have e : QQ (2 * i + 1) 0 0 = bin1 (2 * i + 1) 0 * bin1 (2 * i + 1) 0 -
-      bin1 (2 * i + 1) 2 * bin1 (2 * i + 1) 2 -
-      (bin1 (2 * i + 1) 2 * bin1 (2 * i + 1) (-2) - bin1 (2 * i + 1) 4 * bin1 (2 * i + 1) 0) := by
-    simp only [QQ, AB, P]
-    norm_num
-  have h0 := hz i
-  have h2 := hz (i - 1)
-  rw [show 2 * ((i : ℤ) - i) = 0 by ring] at h0
-  rw [show 2 * ((i : ℤ) - (i - 1)) = 2 by ring] at h2
-  rw [e, h0, h2]
-  ring
+  have h0 := bin1_odd (2 * i + 1) 0 (by omega)
+  have h2 := bin1_odd (2 * i + 1) 2 (by omega)
+  have h4 := bin1_odd (2 * i + 1) 4 (by omega)
+  norm_num [QQ, P, bin1_neg, h0, h2, h4]
 
 /-! ### Walks from any start: the first-step recursion -/
 
@@ -240,7 +182,7 @@ lemma cnt_zero (h y : ℤ) (hh : -1 ≤ h) (hy : -1 ≤ y) : (cnt 0 h y : ℤ) =
     simp only [nonpos_iff_eq_zero, forall_eq, pt_zero, Prod.fst_zero, Prod.snd_zero, add_zero]
     by_cases h0 : h = 0 <;> by_cases y0 : y = 0 <;> simp [h0, y0]
   rw [hc]
-  simp only [QQ, AB, P, bin1]
+  simp only [QQ, P, bin1]
   split_ifs <;> omega
 
 /-- The count from any start with x, y ≥ -1, as the binomial transform of the reflected free walks. -/
@@ -272,34 +214,34 @@ theorem cnt_eq (n : ℕ) : ∀ h y : ℤ, -1 ≤ h → -1 ≤ y → (cnt n h y :
 /-- The summand: the walks with 2i steps on the x and y axes, placed among n steps, the others +z. -/
 def F (n i : ℕ) : ℤ := (n.choose (2 * i) : ℤ) * q i
 
-/-- The sum over the number of x, y steps. -/
-def S (n : ℕ) : ℤ := ∑ i ∈ Finset.range (n + 1), F n i
-
-/-- The count of the entry is the sum. -/
-theorem a_eq_S (n : ℕ) : (a n : ℤ) = S n := by
+/-- The count of the entry as a sum over the first N values of i, when n < 2N. -/
+theorem a_eq (n N : ℕ) (hN : n < 2 * N) : (a n : ℤ) = ∑ i ∈ Finset.range N, F n i := by
   rw [a_eq_cnt, cnt_eq n 0 0 (by norm_num) (by norm_num), T]
-  have hz : ∀ k ∈ Finset.range (2 * (n + 1)), k ∉ Finset.range (n + 1) → (n.choose k : ℤ) * QQ k 0 0 = 0 := by
+  have hz : ∀ k ∈ Finset.range (2 * N), k ∉ Finset.range (n + 1) → (n.choose k : ℤ) * QQ k 0 0 = 0 := by
     intro k _ hk
     rw [Finset.mem_range, not_lt] at hk
     rw [Nat.choose_eq_zero_of_lt (by omega)]
     simp
   rw [Finset.sum_subset (Finset.range_subset_range.2 (by omega)) hz,
-    sum_even (fun k => (n.choose k : ℤ) * QQ k 0 0) (fun i => by simp [QQ_odd]) (n + 1)]
+    sum_even (fun k => (n.choose k : ℤ) * QQ k 0 0) (fun i => by simp [QQ_odd]) N]
   exact Finset.sum_congr rfl (fun i _ => by rw [QQ_even, F])
 
+theorem a_eqQ (n N : ℕ) (hN : n < 2 * N) : (a n : ℚ) = ∑ i ∈ Finset.range N, (F n i : ℚ) := by
+  exact_mod_cast a_eq n N hN
+
+/-- Binomial identity: C(n, k+1) (k+1) = C(n, k) (n-k), over the integers. -/
+lemma ch (n k : ℕ) : (n.choose (k + 1) : ℤ) * (k + 1) = n.choose k * (n - k) := by
+  rcases le_or_gt k n with h | h
+  · have e := Nat.choose_succ_right_eq n k
+    zify [h] at e
+    linear_combination e
+  · rw [Nat.choose_eq_zero_of_lt h, Nat.choose_eq_zero_of_lt (show n < k + 1 by omega)]
+    simp
+
 lemma q_mul (i : ℕ) : q i * (((i : ℤ) + 1) ^ 2 * ((i : ℤ) + 2)) = 2 * (2 * i + 1) * ((2 * i).choose i : ℤ) ^ 2 := by
-  have h1 := Nat.choose_succ_right_eq (2 * i) i
-  rw [show 2 * i - i = i by omega] at h1
-  have hc1 : ((2 * i).choose (i + 1) : ℤ) * ((i : ℤ) + 1) = ((2 * i).choose i : ℤ) * i := by
-    exact_mod_cast h1
-  have hc2 : ((2 * i).choose (i + 2) : ℤ) * ((i : ℤ) + 2) = ((2 * i).choose (i + 1) : ℤ) * ((i : ℤ) - 1) := by
-    rcases i with _ | i
-    · simp
-    · have h2 := Nat.choose_succ_right_eq (2 * (i + 1)) (i + 1 + 1)
-      rw [show 2 * (i + 1) - (i + 1 + 1) = i by omega, show i + 1 + 1 + 1 = i + 1 + 2 by ring] at h2
-      have e := congrArg (Nat.cast : ℕ → ℤ) h2
-      push_cast at e ⊢
-      linear_combination e
+  have hc1 := ch (2 * i) i
+  have hc2 := ch (2 * i) (i + 1)
+  push_cast at hc1 hc2
   simp only [q]
   linear_combination (-2 * ((i : ℤ) + 2) * (((2 * i).choose (i + 1) : ℤ) * ((i : ℤ) + 1) +
       ((2 * i).choose i : ℤ) * i) + ((2 * i).choose i : ℤ) * ((i : ℤ) - 1) * ((i : ℤ) + 1)) * hc1 +
@@ -310,9 +252,8 @@ lemma q_succ (i : ℕ) : q (i + 1) * (((i : ℤ) + 2) * ((i : ℤ) + 3)) = 4 * (
   have h0 := q_mul i
   have hb := Nat.succ_mul_centralBinom_succ i
   rw [Nat.centralBinom_eq_two_mul_choose, Nat.centralBinom_eq_two_mul_choose] at hb
-  have hb' : ((i : ℤ) + 1) * ((2 * (i + 1)).choose (i + 1) : ℤ) = 2 * (2 * i + 1) * ((2 * i).choose i : ℤ) := by
-    exact_mod_cast hb
-  push_cast at h1
+  have hb' := congrArg (Nat.cast : ℕ → ℤ) hb
+  push_cast at h1 hb'
   have key : (q (i + 1) * (((i : ℤ) + 2) * ((i : ℤ) + 3)) - 4 * (2 * i + 1) * (2 * i + 3) * q i) *
       (((i : ℤ) + 1) ^ 2 * ((i : ℤ) + 2)) = 0 := by
     linear_combination ((i : ℤ) + 1) ^ 2 * h1 - 4 * (2 * (i : ℤ) + 1) * (2 * i + 3) * h0 +
@@ -321,118 +262,68 @@ lemma q_succ (i : ℕ) : q (i + 1) * (((i : ℤ) + 2) * ((i : ℤ) + 3)) = 4 * (
   have hne : ((i : ℤ) + 1) ^ 2 * ((i : ℤ) + 2) ≠ 0 := by positivity
   linear_combination (mul_eq_zero.1 key).resolve_right hne
 
-/-- One more step in n. -/
 lemma F_succ_n (n i : ℕ) : F n i * ((n : ℤ) + 1) = F (n + 1) i * ((n : ℤ) + 1 - 2 * i) := by
   simp only [F]
-  rcases Nat.lt_or_ge n (2 * i) with h | h
-  · rw [Nat.choose_eq_zero_of_lt h, Nat.cast_zero, zero_mul, zero_mul]
-    rcases Nat.lt_or_ge (n + 1) (2 * i) with h' | h'
-    · rw [Nat.choose_eq_zero_of_lt h']
-      simp
-    · have e : (n : ℤ) + 1 - 2 * i = 0 := by omega
-      rw [e, mul_zero]
+  by_cases h : 2 * i ≤ n + 1
   · have hc := Nat.choose_mul_succ_eq n (2 * i)
-    have hc' : (n.choose (2 * i) : ℤ) * ((n : ℤ) + 1) = ((n + 1).choose (2 * i) : ℤ) * ((n : ℤ) + 1 - 2 * i) := by
-      have e := congrArg (Nat.cast : ℕ → ℤ) hc
-      push_cast [Nat.cast_sub (show 2 * i ≤ n + 1 by omega)] at e
-      linear_combination e
-    linear_combination (q i) * hc'
+    zify [h] at hc
+    linear_combination (q i) * hc
+  · rw [Nat.choose_eq_zero_of_lt (show n < 2 * i by omega), Nat.choose_eq_zero_of_lt (show n + 1 < 2 * i by omega)]
+    simp
 
-/-- One more step in i. -/
 lemma F_succ_i (n i : ℕ) : F n (i + 1) * ((2 * (i : ℤ) + 2) * (((i : ℤ) + 2) * ((i : ℤ) + 3))) =
     4 * F n i * (((n : ℤ) - 2 * i) * ((n : ℤ) - 2 * i - 1) * (2 * i + 3)) := by
   simp only [F]
-  rcases Nat.lt_or_ge n (2 * i + 2) with h | h
-  · rw [Nat.choose_eq_zero_of_lt (show n < 2 * (i + 1) by omega), Nat.cast_zero, zero_mul, zero_mul]
-    rcases Nat.lt_or_ge n (2 * i) with h' | h'
-    · rw [Nat.choose_eq_zero_of_lt h']
-      simp
-    · rcases Nat.eq_or_lt_of_le h' with e | e
-      · have : (n : ℤ) - 2 * i = 0 := by omega
-        rw [this]
-        simp
-      · have : (n : ℤ) - 2 * i - 1 = 0 := by omega
-        rw [this]
-        simp
-  · have e1 := Nat.choose_succ_right_eq n (2 * i)
-    have e2 := Nat.choose_succ_right_eq n (2 * i + 1)
-    have e1' : (n.choose (2 * i + 1) : ℤ) * (2 * i + 1) = (n.choose (2 * i) : ℤ) * ((n : ℤ) - 2 * i) := by
-      have e := congrArg (Nat.cast : ℕ → ℤ) e1
-      push_cast [Nat.cast_sub (show 2 * i ≤ n by omega)] at e
-      linear_combination e
-    have e2' : (n.choose (2 * i + 2) : ℤ) * (2 * i + 2) = (n.choose (2 * i + 1) : ℤ) * ((n : ℤ) - 2 * i - 1) := by
-      have e := congrArg (Nat.cast : ℕ → ℤ) e2
-      push_cast [Nat.cast_sub (show 2 * i + 1 ≤ n by omega)] at e
-      linear_combination e
-    have eq := q_succ i
-    rw [show 2 * (i + 1) = 2 * i + 2 by ring]
-    linear_combination q (i + 1) * (((i : ℤ) + 2) * ((i : ℤ) + 3)) * e2' +
-      (n.choose (2 * i + 1) : ℤ) * ((n : ℤ) - 2 * i - 1) * eq +
-      4 * ((n : ℤ) - 2 * i - 1) * (2 * i + 3) * q i * e1'
-
-/-- The coefficients of the recurrence at n = m + 3, for a(m), a(m+1), a(m+2), a(m+3). -/
-def c0 (m : ℕ) : ℤ := 15 * ((m : ℤ) + 2) * ((m : ℤ) + 1)
-def c1 (m : ℕ) : ℤ := -13 * ((m : ℤ) + 2) * ((m : ℤ) + 4)
-def c2 (m : ℕ) : ℤ := 3 * (-((m : ℤ) + 3) ^ 2 - 3 * ((m : ℤ) + 3) - 1)
-def c3 (m : ℕ) : ℤ := ((m : ℤ) + 7) * ((m : ℤ) + 5)
+  have e1' := ch n (2 * i)
+  have e2' := ch n (2 * i + 1)
+  push_cast at e1' e2'
+  rw [show 2 * (i + 1) = 2 * i + 1 + 1 by ring]
+  linear_combination q (i + 1) * (((i : ℤ) + 2) * ((i : ℤ) + 3)) * e2' +
+    (n.choose (2 * i + 1) : ℤ) * ((n : ℤ) - 2 * i - 1) * q_succ i +
+    4 * ((n : ℤ) - 2 * i - 1) * (2 * i + 3) * q i * e1'
 
 /-- The telescoping certificate. -/
 def G (m k : ℕ) : ℚ := -8 * k * ((k : ℚ) + 1) * ((k : ℚ) + 2) / ((m : ℚ) + 3) * F (m + 3) k
 
 /-- The certificate identity, term by term, for every k. -/
 lemma cert (m k : ℕ) :
-    (c0 m : ℚ) * F m k + c1 m * F (m + 1) k + c2 m * F (m + 2) k + c3 m * F (m + 3) k = G m (k + 1) - G m k := by
+    15 * ((m : ℚ) + 2) * ((m : ℚ) + 1) * F m k + -13 * ((m : ℚ) + 2) * ((m : ℚ) + 4) * F (m + 1) k +
+      3 * (-((m : ℚ) + 3) ^ 2 - 3 * ((m : ℚ) + 3) - 1) * F (m + 2) k +
+      ((m : ℚ) + 7) * ((m : ℚ) + 5) * F (m + 3) k = G m (k + 1) - G m k := by
   have e2 := F_succ_n (m + 2) k
   have e1 := F_succ_n (m + 1) k
   have e0 := F_succ_n m k
   have ey := F_succ_i (m + 3) k
   rw [show m + 2 + 1 = m + 3 from rfl] at e2
   rw [show m + 1 + 1 = m + 2 from rfl] at e1
-  push_cast at e2 e1 e0 ey
-  have q2 : (F (m + 2) k : ℚ) = F (m + 3) k * ((m : ℚ) + 3 - 2 * k) / ((m : ℚ) + 3) := by
-    rw [eq_div_iff (by positivity)]
-    exact_mod_cast (by linear_combination e2 :
-      F (m + 2) k * ((m : ℤ) + 3) = F (m + 3) k * ((m : ℤ) + 3 - 2 * k))
-  have q1 : (F (m + 1) k : ℚ) = F (m + 2) k * ((m : ℚ) + 2 - 2 * k) / ((m : ℚ) + 2) := by
-    rw [eq_div_iff (by positivity)]
-    exact_mod_cast (by linear_combination e1 :
-      F (m + 1) k * ((m : ℤ) + 2) = F (m + 2) k * ((m : ℤ) + 2 - 2 * k))
-  have q0 : (F m k : ℚ) = F (m + 1) k * ((m : ℚ) + 1 - 2 * k) / ((m : ℚ) + 1) := by
-    rw [eq_div_iff (by positivity)]
-    exact_mod_cast e0
+  have q2 : (F (m + 2) k : ℚ) = F (m + 3) k * ((m : ℚ) + 3 - 2 * k) / ((m : ℚ) + 3) :=
+    eq_div_of_mul_eq (by positivity) (by exact_mod_cast e2)
+  have q1 : (F (m + 1) k : ℚ) = F (m + 2) k * ((m : ℚ) + 2 - 2 * k) / ((m : ℚ) + 2) :=
+    eq_div_of_mul_eq (by positivity) (by exact_mod_cast e1)
+  have q0 : (F m k : ℚ) = F (m + 1) k * ((m : ℚ) + 1 - 2 * k) / ((m : ℚ) + 1) :=
+    eq_div_of_mul_eq (by positivity) (by exact_mod_cast e0)
   have qy : (F (m + 3) (k + 1) : ℚ) =
       4 * F (m + 3) k * (((m : ℚ) + 3 - 2 * k) * ((m : ℚ) + 3 - 2 * k - 1) * (2 * k + 3)) /
-        ((2 * (k : ℚ) + 2) * (((k : ℚ) + 2) * ((k : ℚ) + 3))) := by
-    rw [eq_div_iff (by positivity)]
-    exact_mod_cast (by linear_combination ey :
-      F (m + 3) (k + 1) * ((2 * (k : ℤ) + 2) * (((k : ℤ) + 2) * ((k : ℤ) + 3))) =
-        4 * F (m + 3) k * (((m : ℤ) + 3 - 2 * k) * ((m : ℤ) + 3 - 2 * k - 1) * (2 * k + 3)))
+        ((2 * (k : ℚ) + 2) * (((k : ℚ) + 2) * ((k : ℚ) + 3))) :=
+    eq_div_of_mul_eq (by positivity) (by exact_mod_cast ey)
   simp only [G]
   rw [q0, q1, q2, qy]
-  simp only [c0, c1, c2, c3]
   push_cast
   field_simp
   ring
 
 /-- The recurrence of the sum, at n = m + 3. -/
-theorem rec_S (m : ℕ) : c0 m * S m + c1 m * S (m + 1) + c2 m * S (m + 2) + c3 m * S (m + 3) = 0 := by
-  have ext : ∀ n, n ≤ m + 3 → (S n : ℚ) = ∑ k ∈ Finset.range (m + 4), (F n k : ℚ) := by
-    intro n hn
-    rw [S, Int.cast_sum]
-    refine Finset.sum_subset (Finset.range_subset_range.2 (by omega)) (fun k _ hk => ?_)
-    rw [Finset.mem_range, not_lt] at hk
-    rw [F, Nat.choose_eq_zero_of_lt (by omega)]
-    simp
+theorem rec_S (m : ℕ) :
+    15 * ((m : ℚ) + 2) * ((m : ℚ) + 1) * (∑ i ∈ Finset.range (m + 4), (F m i : ℚ)) +
+      -13 * ((m : ℚ) + 2) * ((m : ℚ) + 4) * (∑ i ∈ Finset.range (m + 4), (F (m + 1) i : ℚ)) +
+      3 * (-((m : ℚ) + 3) ^ 2 - 3 * ((m : ℚ) + 3) - 1) * (∑ i ∈ Finset.range (m + 4), (F (m + 2) i : ℚ)) +
+      ((m : ℚ) + 7) * ((m : ℚ) + 5) * (∑ i ∈ Finset.range (m + 4), (F (m + 3) i : ℚ)) = 0 := by
   have g0 : G m 0 = 0 := by simp [G]
   have g1 : G m (m + 4) = 0 := by
     rw [G, F, Nat.choose_eq_zero_of_lt (by omega)]
     simp
-  have hq : (c0 m : ℚ) * S m + c1 m * S (m + 1) + c2 m * S (m + 2) + c3 m * S (m + 3) = 0 := by
-    rw [ext m (by omega), ext (m + 1) (by omega), ext (m + 2) (by omega), ext (m + 3) le_rfl,
-      Finset.mul_sum, Finset.mul_sum, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib,
-      ← Finset.sum_add_distrib, ← Finset.sum_add_distrib, Finset.sum_congr rfl (fun k _ => cert m k),
-      Finset.sum_range_sub (G m), g0, g1, sub_zero]
-  exact_mod_cast hq
+  simp only [Finset.mul_sum, ← Finset.sum_add_distrib]
+  rw [Finset.sum_congr rfl (fun k _ => cert m k), Finset.sum_range_sub (G m), g0, g1, sub_zero]
 
 /-! ### The recurrence -/
 
@@ -444,12 +335,12 @@ theorem conjecture :
       15 * ((n : ℤ) - 1) * ((n : ℤ) - 2) * (a (n - 3) : ℤ) = 0 := by
   intro n hn
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 3 := ⟨n - 3, by omega⟩
-  have h := rec_S m
-  rw [show m + 3 - 1 = m + 2 by omega, show m + 3 - 2 = m + 1 by omega, show m + 3 - 3 = m by omega,
-    a_eq_S, a_eq_S, a_eq_S, a_eq_S]
-  simp only [c0, c1, c2, c3] at h
+  rw [show m + 3 - 1 = m + 2 by omega, show m + 3 - 2 = m + 1 by omega, show m + 3 - 3 = m by omega]
+  refine (Int.cast_eq_zero (α := ℚ)).1 ?_
   push_cast
-  linear_combination h
+  rw [a_eqQ (m + 3) (m + 4) (by omega), a_eqQ (m + 2) (m + 4) (by omega),
+    a_eqQ (m + 1) (m + 4) (by omega), a_eqQ m (m + 4) (by omega)]
+  linear_combination rec_S m
 
 end OMA.S_oeis_a302180
 
