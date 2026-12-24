@@ -168,42 +168,29 @@ lemma tri_eq (N : ℕ) (g : ℕ → ℕ → ℕ → ℤ) :
     simp only [Finset.mem_sigma, Finset.mem_Icc, Finset.mem_filter, Finset.mem_range] at hx ⊢
     omega
   · rintro ⟨k, i⟩ hx
-    simp only [Finset.mem_sigma, Finset.mem_Icc, Finset.mem_filter, Finset.mem_range] at hx
+    simp only [Finset.mem_sigma, Finset.mem_Icc, Finset.mem_filter] at hx
     simp only [Sigma.mk.injEq, heq_eq_eq]
     omega
   · rintro ⟨e, f, d⟩ hx
-    simp only [Finset.mem_sigma, Finset.mem_Icc, Finset.mem_filter, Finset.mem_range] at hx
+    simp only [Finset.mem_sigma, Finset.mem_filter, Finset.mem_range] at hx
     simp only [Sigma.mk.injEq, heq_eq_eq]
     omega
   · rintro ⟨k, i⟩ hx
-    simp only [Finset.mem_sigma, Finset.mem_Icc, Finset.mem_filter, Finset.mem_range] at hx
+    simp only [Finset.mem_sigma, Finset.mem_Icc, Finset.mem_filter] at hx
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     have h1 : k = (N + 3 - 2 * i - k) + (k - 1 - (N + 3 - 2 * i - k)) + 1 := by omega
     have h2 : i = (N + 3 - 2 * i - k) + (k - 1 - (N + 3 - 2 * i - k)) + (i - k) + 1 := by omega
     have h3 : N + 3 - i - k = 2 * (N + 3 - 2 * i - k) + (k - 1 - (N + 3 - 2 * i - k)) + (i - k) + 1 := by omega
     rw [← h1, ← h2, ← h3]
-lemma rel_c_2 : mk (lc [2]) = mk (lc []) + X^2 * mk (lc [2]) := ps_peel _ _ _ 2 (fun N => lc_peel 2 (by norm_num) [] N)
+lemma relC (c : ℕ) (hc : 1 ≤ c) (cs : List ℕ) : mk (lc (c :: cs)) = mk (lc cs) + X^c * mk (lc (c :: cs)) :=
+  ps_peel _ _ _ c (fun N => lc_peel c hc cs N)
 
-lemma rel_c_3_2 : mk (lc [3, 2]) = mk (lc [2]) + X^3 * mk (lc [3, 2]) := ps_peel _ _ _ 3 (fun N => lc_peel 3 (by norm_num) [2] N)
-
-lemma rel_c_4_3_2 : mk (lc [4, 3, 2]) = mk (lc [3, 2]) + X^4 * mk (lc [4, 3, 2]) := ps_peel _ _ _ 4 (fun N => lc_peel 4 (by norm_num) [3, 2] N)
-
-lemma rel_w0_4_3_2 : mk (lw 0 [4, 3, 2]) = X^4 * (mk (lw 0 [4, 3, 2]) + mk (lc [4, 3, 2])) := by
-  have h := ps_peel (lw 0 [4, 3, 2]) (fun _ => 0) (fun N => lw 0 [4, 3, 2] N + lc [4, 3, 2] N) 4 (fun N => by rw [lw0_peel 4 (by norm_num) [3, 2] N]; simp)
-  rw [mk_add, mkZ] at h
-  simpa using h
-
-lemma rel_w0_3_2 : mk (lw 0 [3, 2]) = X^3 * (mk (lw 0 [3, 2]) + mk (lc [3, 2])) := by
-  have h := ps_peel (lw 0 [3, 2]) (fun _ => 0) (fun N => lw 0 [3, 2] N + lc [3, 2] N) 3 (fun N => by rw [lw0_peel 3 (by norm_num) [2] N]; simp)
+lemma relW (c : ℕ) (hc : 1 ≤ c) (cs : List ℕ) : mk (lw 0 (c :: cs)) = X^c * (mk (lw 0 (c :: cs)) + mk (lc (c :: cs))) := by
+  have h := ps_peel (lw 0 (c :: cs)) (fun _ => 0) (fun N => lw 0 (c :: cs) N + lc (c :: cs) N) c (fun N => by rw [lw0_peel c hc cs N]; simp)
   rw [mk_add, mkZ] at h
   simpa using h
 
 lemma rel_w1_4_3_2 : mk (lw 1 [4, 3, 2]) = mk (lw 0 [3, 2]) + X^4 * mk (lw 1 [4, 3, 2]) := ps_peel _ _ _ 4 (fun N => lwS_peel 4 (by norm_num) [3, 2] 0 N)
-
-lemma rel_w0_2 : mk (lw 0 [2]) = X^2 * (mk (lw 0 [2]) + mk (lc [2])) := by
-  have h := ps_peel (lw 0 [2]) (fun _ => 0) (fun N => lw 0 [2] N + lc [2] N) 2 (fun N => by rw [lw0_peel 2 (by norm_num) [] N]; simp)
-  rw [mk_add, mkZ] at h
-  simpa using h
 
 lemma rel_w1_3_2 : mk (lw 1 [3, 2]) = mk (lw 0 [2]) + X^3 * mk (lw 1 [3, 2]) := ps_peel _ _ _ 3 (fun N => lwS_peel 3 (by norm_num) [2] 0 N)
 
@@ -223,56 +210,63 @@ lemma atri (n : ℕ) : (a n : ℤ) = if 3 ≤ n then bb (n - 3) else 0 := by
     have : Finset.Icc 1 (n / 3) = ∅ := by ext k; simp; omega
     simp [a, this]
 
-theorem mkA : mk (fun n => (a n : ℤ)) = X^3 * mk bb := by
+abbrev A : ℤ⟦X⟧ := mk fun n => (a n : ℤ)
+theorem mkA : A = X^3 * mk bb := by
   ext n
   rw [coeff_mk, atri n, coeff_X_pow_mul', coeff_mk]
-theorem keyB : (1 + X + (-2:ℤ⟦X⟧) * X^3 + (-4:ℤ⟦X⟧) * X^4 + (-2:ℤ⟦X⟧) * X^5 + X^6 + (5:ℤ⟦X⟧) * X^7 + (5:ℤ⟦X⟧) * X^8 + X^9 + (-2:ℤ⟦X⟧) * X^10 + (-4:ℤ⟦X⟧) * X^11 + (-2:ℤ⟦X⟧) * X^12 + X^14 + X^15) * mk bb = (1 + X + (2:ℤ⟦X⟧) * X^2 + (2:ℤ⟦X⟧) * X^3 + (4:ℤ⟦X⟧) * X^4 + (3:ℤ⟦X⟧) * X^5 + (3:ℤ⟦X⟧) * X^6) := by
-  have hD_c_nil : (1:ℤ⟦X⟧) * mk (lc []) = 1 := by rw [mkLc0]; ring
-  have hD_c_2 : (1 + (-1:ℤ⟦X⟧) * X^2) * mk (lc [2]) = (1) := by
-    linear_combination (1) * rel_c_2 + (1) * hD_c_nil
-  have hD_c_3_2 : (1 + (-1:ℤ⟦X⟧) * X^2 + (-1:ℤ⟦X⟧) * X^3 + X^5) * mk (lc [3, 2]) = (1) := by
-    linear_combination (1 + (-1:ℤ⟦X⟧) * X^2) * rel_c_3_2 + (1) * hD_c_2
-  have hD_c_4_3_2 : (1 + (-1:ℤ⟦X⟧) * X^2 + (-1:ℤ⟦X⟧) * X^3 + (-1:ℤ⟦X⟧) * X^4 + X^5 + X^6 + X^7 + (-1:ℤ⟦X⟧) * X^9) * mk (lc [4, 3, 2]) = (1) := by
-    linear_combination (1 + (-1:ℤ⟦X⟧) * X^2 + (-1:ℤ⟦X⟧) * X^3 + X^5) * rel_c_4_3_2 + (1) * hD_c_3_2
-  have hD_w0_4_3_2 : (1 + (-1:ℤ⟦X⟧) * X^2 + (-1:ℤ⟦X⟧) * X^3 + (-2:ℤ⟦X⟧) * X^4 + X^5 + (2:ℤ⟦X⟧) * X^6 + (2:ℤ⟦X⟧) * X^7 + X^8 + (-2:ℤ⟦X⟧) * X^9 + (-1:ℤ⟦X⟧) * X^10 + (-1:ℤ⟦X⟧) * X^11 + X^13) * mk (lw 0 [4, 3, 2]) = (X^4) := by
-    linear_combination (1 + (-1:ℤ⟦X⟧) * X^2 + (-1:ℤ⟦X⟧) * X^3 + (-1:ℤ⟦X⟧) * X^4 + X^5 + X^6 + X^7 + (-1:ℤ⟦X⟧) * X^9) * rel_w0_4_3_2 + (X^4) * hD_c_4_3_2
-  have hD_w0_3_2 : (1 + (-1:ℤ⟦X⟧) * X^2 + (-2:ℤ⟦X⟧) * X^3 + (2:ℤ⟦X⟧) * X^5 + X^6 + (-1:ℤ⟦X⟧) * X^8) * mk (lw 0 [3, 2]) = (X^3) := by
-    linear_combination (1 + (-1:ℤ⟦X⟧) * X^2 + (-1:ℤ⟦X⟧) * X^3 + X^5) * rel_w0_3_2 + (X^3) * hD_c_3_2
-  have hD_w1_4_3_2 : (1 + (-1:ℤ⟦X⟧) * X^2 + (-2:ℤ⟦X⟧) * X^3 + (-1:ℤ⟦X⟧) * X^4 + (2:ℤ⟦X⟧) * X^5 + (2:ℤ⟦X⟧) * X^6 + (2:ℤ⟦X⟧) * X^7 + (-1:ℤ⟦X⟧) * X^8 + (-2:ℤ⟦X⟧) * X^9 + (-1:ℤ⟦X⟧) * X^10 + X^12) * mk (lw 1 [4, 3, 2]) = (X^3) := by
-    linear_combination (1 + (-1:ℤ⟦X⟧) * X^2 + (-2:ℤ⟦X⟧) * X^3 + (2:ℤ⟦X⟧) * X^5 + X^6 + (-1:ℤ⟦X⟧) * X^8) * rel_w1_4_3_2 + (1) * hD_w0_3_2
-  have hD_w0_2 : (1 + (-2:ℤ⟦X⟧) * X^2 + X^4) * mk (lw 0 [2]) = (X^2) := by
-    linear_combination (1 + (-1:ℤ⟦X⟧) * X^2) * rel_w0_2 + (X^2) * hD_c_2
-  have hD_w1_3_2 : (1 + (-2:ℤ⟦X⟧) * X^2 + (-1:ℤ⟦X⟧) * X^3 + X^4 + (2:ℤ⟦X⟧) * X^5 + (-1:ℤ⟦X⟧) * X^7) * mk (lw 1 [3, 2]) = (X^2) := by
-    linear_combination (1 + (-2:ℤ⟦X⟧) * X^2 + X^4) * rel_w1_3_2 + (1) * hD_w0_2
-  have hD_w2_4_3_2 : (1 + (-2:ℤ⟦X⟧) * X^2 + (-1:ℤ⟦X⟧) * X^3 + (2:ℤ⟦X⟧) * X^5 + (2:ℤ⟦X⟧) * X^6 + (-1:ℤ⟦X⟧) * X^8 + (-2:ℤ⟦X⟧) * X^9 + X^11) * mk (lw 2 [4, 3, 2]) = (X^2) := by
-    linear_combination (1 + (-2:ℤ⟦X⟧) * X^2 + (-1:ℤ⟦X⟧) * X^3 + X^4 + (2:ℤ⟦X⟧) * X^5 + (-1:ℤ⟦X⟧) * X^7) * rel_w2_4_3_2 + (1) * hD_w1_3_2
-  have hb : mk bb = ((2:ℤ):ℤ⟦X⟧) * mk (lw 0 [4, 3, 2]) + ((1:ℤ):ℤ⟦X⟧) * mk (lw 1 [4, 3, 2]) + ((1:ℤ):ℤ⟦X⟧) * mk (lw 2 [4, 3, 2]) + ((1:ℤ):ℤ⟦X⟧) * mk (lc [4, 3, 2]) := by
+theorem keyB : (1 + X - 2 * X^3 - 4 * X^4 - 2 * X^5 + X^6 + 5 * X^7 + 5 * X^8 + X^9 - 2 * X^10 - 4 * X^11 - 2 * X^12 + X^14 + X^15) * mk bb = 1 + X + 2 * X^2 + 2 * X^3 + 4 * X^4 + 3 * X^5 + 3 * X^6 := by
+  have rc2 := relC 2 (by norm_num) []
+  have rc32 := relC 3 (by norm_num) [2]
+  have rc432 := relC 4 (by norm_num) [3, 2]
+  have rw0432 := relW 4 (by norm_num) [3, 2]
+  have rw032 := relW 3 (by norm_num) [2]
+  have rw02 := relW 2 (by norm_num) []
+  have hD_c_2 : (1 - X^2) * mk (lc [2]) = 1 := by
+    linear_combination rc2 + mkLc0
+  have hD_c_3_2 : (1 - X^2) * (1 - X^3) * mk (lc [3, 2]) = 1 := by
+    linear_combination (1 - X^2) * rc32 + hD_c_2
+  have hD_c_4_3_2 : (1 - X^2) * (1 - X^3) * (1 - X^4) * mk (lc [4, 3, 2]) = 1 := by
+    linear_combination (1 - X^2) * (1 - X^3) * rc432 + hD_c_3_2
+  have hD_w0_4_3_2 : (1 - X^2) * (1 - X^3) * (1 - X^4)^2 * mk (lw 0 [4, 3, 2]) = X^4 := by
+    linear_combination (1 - X^2) * (1 - X^3) * (1 - X^4) * rw0432 + X^4 * hD_c_4_3_2
+  have hD_w0_3_2 : (1 - X^2) * (1 - X^3)^2 * mk (lw 0 [3, 2]) = X^3 := by
+    linear_combination (1 - X^2) * (1 - X^3) * rw032 + X^3 * hD_c_3_2
+  have hD_w1_4_3_2 : (1 - X^2) * (1 - X^3)^2 * (1 - X^4) * mk (lw 1 [4, 3, 2]) = X^3 := by
+    linear_combination (1 - X^2) * (1 - X^3)^2 * rel_w1_4_3_2 + hD_w0_3_2
+  have hD_w0_2 : (1 - X^2)^2 * mk (lw 0 [2]) = X^2 := by
+    linear_combination (1 - X^2) * rw02 + X^2 * hD_c_2
+  have hD_w1_3_2 : (1 - X^2)^2 * (1 - X^3) * mk (lw 1 [3, 2]) = X^2 := by
+    linear_combination (1 - X^2)^2 * rel_w1_3_2 + hD_w0_2
+  have hD_w2_4_3_2 : (1 - X^2)^2 * (1 - X^3) * (1 - X^4) * mk (lw 2 [4, 3, 2]) = X^2 := by
+    linear_combination (1 - X^2)^2 * (1 - X^3) * rel_w2_4_3_2 + hD_w1_3_2
+  have hb : mk bb = 2 * mk (lw 0 [4, 3, 2]) + mk (lw 1 [4, 3, 2]) + mk (lw 2 [4, 3, 2]) + mk (lc [4, 3, 2]) := by
     unfold bb
-    simp only [mk_add, mk_zmul]
+    simp only [mk_add, mk_zmul, Int.cast_ofNat, one_mul]
   rw [hb]
-  linear_combination (2:ℤ) * ((1 + X + X^2)) * hD_w0_4_3_2 + (1:ℤ) * ((1 + X + X^2 + X^3)) * hD_w1_4_3_2 + (1:ℤ) * ((1 + X + (2:ℤ⟦X⟧) * X^2 + X^3 + X^4)) * hD_w2_4_3_2 + (1:ℤ) * ((1 + X + X^2 + (-1:ℤ⟦X⟧) * X^4 + (-1:ℤ⟦X⟧) * X^5 + (-1:ℤ⟦X⟧) * X^6)) * hD_c_4_3_2
-theorem keyZ : (1 + X + (-2:ℤ⟦X⟧) * X^3 + (-4:ℤ⟦X⟧) * X^4 + (-2:ℤ⟦X⟧) * X^5 + X^6 + (5:ℤ⟦X⟧) * X^7 + (5:ℤ⟦X⟧) * X^8 + X^9 + (-2:ℤ⟦X⟧) * X^10 + (-4:ℤ⟦X⟧) * X^11 + (-2:ℤ⟦X⟧) * X^12 + X^14 + X^15) * mk (fun n => (a n : ℤ)) = (X^3 + X^4 + (2:ℤ⟦X⟧) * X^5 + (2:ℤ⟦X⟧) * X^6 + (4:ℤ⟦X⟧) * X^7 + (3:ℤ⟦X⟧) * X^8 + (3:ℤ⟦X⟧) * X^9) := by
-  apply mul_left_cancel₀ (ps_ne_zero ((1 + X + (-2:ℤ⟦X⟧) * X^3 + (-4:ℤ⟦X⟧) * X^4 + (-2:ℤ⟦X⟧) * X^5 + X^6 + (5:ℤ⟦X⟧) * X^7 + (5:ℤ⟦X⟧) * X^8 + X^9 + (-2:ℤ⟦X⟧) * X^10 + (-4:ℤ⟦X⟧) * X^11 + (-2:ℤ⟦X⟧) * X^12 + X^14 + X^15)) (by simp))
+  linear_combination 2 * (1 + X + X^2) * hD_w0_4_3_2 + (1 + X + X^2 + X^3) * hD_w1_4_3_2 + (1 + X + 2 * X^2 + X^3 + X^4) * hD_w2_4_3_2 + (1 + X + X^2 - X^4 - X^5 - X^6) * hD_c_4_3_2
+theorem keyZ : (1 + X - 2 * X^3 - 4 * X^4 - 2 * X^5 + X^6 + 5 * X^7 + 5 * X^8 + X^9 - 2 * X^10 - 4 * X^11 - 2 * X^12 + X^14 + X^15) * A = X^3 + X^4 + 2 * X^5 + 2 * X^6 + 4 * X^7 + 3 * X^8 + 3 * X^9 := by
   rw [mkA]
-  linear_combination ((1 + X + (-2:ℤ⟦X⟧) * X^3 + (-4:ℤ⟦X⟧) * X^4 + (-2:ℤ⟦X⟧) * X^5 + X^6 + (5:ℤ⟦X⟧) * X^7 + (5:ℤ⟦X⟧) * X^8 + X^9 + (-2:ℤ⟦X⟧) * X^10 + (-4:ℤ⟦X⟧) * X^11 + (-2:ℤ⟦X⟧) * X^12 + X^14 + X^15) * X^3) * keyB
-theorem keyQ' : mk (fun n => (a n : ℤ)) - ((-1:ℤ):ℤ⟦X⟧) * (X^1 * mk (fun n => (a n : ℤ))) - ((2:ℤ):ℤ⟦X⟧) * (X^3 * mk (fun n => (a n : ℤ))) - ((4:ℤ):ℤ⟦X⟧) * (X^4 * mk (fun n => (a n : ℤ))) - ((2:ℤ):ℤ⟦X⟧) * (X^5 * mk (fun n => (a n : ℤ))) - ((-1:ℤ):ℤ⟦X⟧) * (X^6 * mk (fun n => (a n : ℤ))) - ((-5:ℤ):ℤ⟦X⟧) * (X^7 * mk (fun n => (a n : ℤ))) - ((-5:ℤ):ℤ⟦X⟧) * (X^8 * mk (fun n => (a n : ℤ))) - ((-1:ℤ):ℤ⟦X⟧) * (X^9 * mk (fun n => (a n : ℤ))) - ((2:ℤ):ℤ⟦X⟧) * (X^10 * mk (fun n => (a n : ℤ))) - ((4:ℤ):ℤ⟦X⟧) * (X^11 * mk (fun n => (a n : ℤ))) - ((2:ℤ):ℤ⟦X⟧) * (X^12 * mk (fun n => (a n : ℤ))) - ((-1:ℤ):ℤ⟦X⟧) * (X^14 * mk (fun n => (a n : ℤ))) - ((-1:ℤ):ℤ⟦X⟧) * (X^15 * mk (fun n => (a n : ℤ))) = (((1:ℤ):ℤ⟦X⟧) * X^3 + ((1:ℤ):ℤ⟦X⟧) * X^4 + ((2:ℤ):ℤ⟦X⟧) * X^5 + ((2:ℤ):ℤ⟦X⟧) * X^6 + ((4:ℤ):ℤ⟦X⟧) * X^7 + ((3:ℤ):ℤ⟦X⟧) * X^8 + ((3:ℤ):ℤ⟦X⟧) * X^9) := by
+  linear_combination X^3 * keyB
+theorem keyQ' : A + X * A - ((2:ℤ):ℤ⟦X⟧) * (X^3 * A) - ((4:ℤ):ℤ⟦X⟧) * (X^4 * A) - ((2:ℤ):ℤ⟦X⟧) * (X^5 * A) + X^6 * A + ((5:ℤ):ℤ⟦X⟧) * (X^7 * A) + ((5:ℤ):ℤ⟦X⟧) * (X^8 * A) + X^9 * A - ((2:ℤ):ℤ⟦X⟧) * (X^10 * A) - ((4:ℤ):ℤ⟦X⟧) * (X^11 * A) - ((2:ℤ):ℤ⟦X⟧) * (X^12 * A) + X^14 * A + X^15 * A = X^3 + X^4 + ((2:ℤ):ℤ⟦X⟧) * X^5 + ((2:ℤ):ℤ⟦X⟧) * X^6 + ((4:ℤ):ℤ⟦X⟧) * X^7 + ((3:ℤ):ℤ⟦X⟧) * X^8 + ((3:ℤ):ℤ⟦X⟧) * X^9 := by
   linear_combination keyZ
-theorem key (n : ℕ) (hn : 15 < n) : (a n : ℤ) = (-1:ℤ) * (a (n - 1) : ℤ) + (2:ℤ) * (a (n - 3) : ℤ) + (4:ℤ) * (a (n - 4) : ℤ) + (2:ℤ) * (a (n - 5) : ℤ) + (-1:ℤ) * (a (n - 6) : ℤ) + (-5:ℤ) * (a (n - 7) : ℤ) + (-5:ℤ) * (a (n - 8) : ℤ) + (-1:ℤ) * (a (n - 9) : ℤ) + (2:ℤ) * (a (n - 10) : ℤ) + (4:ℤ) * (a (n - 11) : ℤ) + (2:ℤ) * (a (n - 12) : ℤ) + (-1:ℤ) * (a (n - 14) : ℤ) + (-1:ℤ) * (a (n - 15) : ℤ) := by
-  have h := congrArg (coeff n) keyQ'
-  simp only [map_sub, map_add, coeff_zmul, coeff_X_pow_mul', coeff_mk, coeff_X_pow, if_pos (show 1 ≤ n by omega), if_pos (show 3 ≤ n by omega), if_pos (show 4 ≤ n by omega), if_pos (show 5 ≤ n by omega), if_pos (show 6 ≤ n by omega), if_pos (show 7 ≤ n by omega), if_pos (show 8 ≤ n by omega), if_pos (show 9 ≤ n by omega), if_pos (show 10 ≤ n by omega), if_pos (show 11 ≤ n by omega), if_pos (show 12 ≤ n by omega), if_pos (show 14 ≤ n by omega), if_pos (show 15 ≤ n by omega), if_neg (show n ≠ 3 from by omega), if_neg (show n ≠ 4 from by omega), if_neg (show n ≠ 5 from by omega), if_neg (show n ≠ 6 from by omega), if_neg (show n ≠ 7 from by omega), if_neg (show n ≠ 8 from by omega), if_neg (show n ≠ 9 from by omega), mul_zero, add_zero, sub_zero] at h
+theorem key (n : ℕ) (hn : 15 < n) :
+    (a n : ℤ) = -(a (n - 1) : ℤ) + 2 * a (n - 3) + 4 * a (n - 4) + 2 * a (n - 5) - a (n - 6)
+      - 5 * a (n - 7) - 5 * a (n - 8) - a (n - 9) + 2 * a (n - 10) + 4 * a (n - 11)
+      + 2 * a (n - 12) - a (n - 14) - a (n - 15) := by
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 16 := ⟨n - 16, by omega⟩
+  have h := congrArg (coeff (m + 16)) keyQ'
+  simp only [map_sub, map_add, coeff_zmul, A, coeff_X_pow_mul', coeff_mk, coeff_X_pow] at h
+  simp at h ⊢
   linarith
 
 end OMA.S_oeis_a307966
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a307966.main := by
-  refine ⟨?_, ?_⟩
-  · have h := congrArg (PowerSeries.map (Int.castRingHom ℚ)) OMA.S_oeis_a307966.keyZ
-    have hm : PowerSeries.map (Int.castRingHom ℚ) (PowerSeries.mk (fun n => (OMA.S_oeis_a307966.a n : ℤ))) =
-        PowerSeries.mk (fun n => (OMA.S_oeis_a307966.a n : ℚ)) := by
-      ext n; simp
-    rw [map_mul, hm] at h
-    simp only [map_add, map_sub, map_mul, map_pow, map_one, PowerSeries.map_X, map_ofNat, map_neg, eq_intCast, Int.cast_ofNat, Int.cast_neg, Int.cast_one] at h
-    linear_combination h
-  · intro n hn
-    have := OMA.S_oeis_a307966.key n hn
-    linarith
+  refine ⟨?_, fun n hn => OMA.S_oeis_a307966.key n hn⟩
+  have h := congrArg (PowerSeries.map (Int.castRingHom ℚ)) OMA.S_oeis_a307966.keyZ
+  have hm : PowerSeries.map (Int.castRingHom ℚ) OMA.S_oeis_a307966.A =
+      PowerSeries.mk (fun n => (OMA.S_oeis_a307966.a n : ℚ)) := by
+    ext n; simp [OMA.S_oeis_a307966.A]
+  rw [map_mul, hm] at h
+  simp only [map_add, map_sub, map_mul, map_pow, map_one, PowerSeries.map_X, map_ofNat, map_neg, eq_intCast, Int.cast_ofNat, Int.cast_neg, Int.cast_one] at h
+  linear_combination h
