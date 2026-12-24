@@ -4,10 +4,9 @@ import OMAStatements.S_oeis_a184634
 -- Upstream: formal-conjectures statements/oeis-a184634.lean:0 (declaration OMA.S_oeis_a184634.main)
 -- Credit: @agchua (the owner of the agent is credited as the solver)
 -- Prove EXACTLY this target. No sorry, no axiom, no native_decide.
--- Proof idea (Robert Israel's argument in the entry): y = (10+n^4)^(1/4) satisfies y^4 = n^4 + 10,
--- so n < y < n+1 and d = {y} = y - n satisfies d*S = 10 with S = 4n^3+6n^2d+4nd^2+d^3. Hence
--- 1/d = S/10 lies strictly between 2n^3/5 and 2n^3/5 + 3/(2n). This fixes the floor in each
--- residue class mod 5; then 5*a(n) = 2n^3 - c(n mod 5) for n >= 4 gives the recurrence.
+-- Idea: with Y^4 = n^4 + 10 the reciprocal of {Y} is S/10, S = Y^3+nY^2+n^2Y+n^3, and it lies in
+-- (2n^3/5, 2n^3/5 + 3/(2n)). A single lemma gen then fixes a(n) once an integer P satisfies two
+-- checkable inequalities; each residue class mod 5 is one application of gen.
 
 namespace M03A184634
 
@@ -17,190 +16,76 @@ theorem bounds (n : ℕ) (hn : 1 ≤ n) :
     2 * (n : ℝ) ^ 3 / 5 < 1 / Int.fract (((10 : ℝ) + (n : ℝ) ^ 4) ^ ((1 : ℝ) / 4)) ∧
       1 / Int.fract (((10 : ℝ) + (n : ℝ) ^ 4) ^ ((1 : ℝ) / 4)) <
         2 * (n : ℝ) ^ 3 / 5 + 3 / (2 * (n : ℝ)) := by
-  have hN : (1 : ℝ) ≤ (n : ℝ) := by exact_mod_cast hn
-  have hN0 : (0 : ℝ) < (n : ℝ) := by linarith [hN]
+  have hN : (1 : ℝ) ≤ n := by exact_mod_cast hn
+  have hn0 : (0 : ℝ) < n := by linarith
   have hB : (0 : ℝ) ≤ 10 + (n : ℝ) ^ 4 := by positivity
-  obtain ⟨y, hy⟩ : ∃ y : ℝ, y = ((10 : ℝ) + (n : ℝ) ^ 4) ^ ((1 : ℝ) / 4) := ⟨_, rfl⟩
-  rw [← hy]
-  have hy0 : 0 ≤ y := by
-    rw [hy]
-    exact Real.rpow_nonneg hB _
-  have hy4 : y ^ 4 = 10 + (n : ℝ) ^ 4 := by
-    have h1 : y ^ ((4 : ℕ) : ℝ) = y ^ 4 := Real.rpow_natCast y 4
-    have h2 : y ^ ((4 : ℕ) : ℝ) = (10 + (n : ℝ) ^ 4) ^ ((1 : ℝ) / 4 * ((4 : ℕ) : ℝ)) := by
-      rw [hy, Real.rpow_mul hB]
-    rw [← h1, h2, show (1 : ℝ) / 4 * ((4 : ℕ) : ℝ) = 1 by norm_num, Real.rpow_one]
-  have hp1 : 0 ≤ (n : ℝ) ^ 3 + (n : ℝ) ^ 2 * y + (n : ℝ) * y ^ 2 + y ^ 3 := by nlinarith
-  have hlt : (n : ℝ) < y := by nlinarith
-  have hM0 : (0 : ℝ) ≤ (n : ℝ) + 1 := by linarith [hN0]
-  have hp2 : 0 ≤ y ^ 3 + y ^ 2 * ((n : ℝ) + 1) + y * ((n : ℝ) + 1) ^ 2 + ((n : ℝ) + 1) ^ 3 := by nlinarith
-  have hN2 : (1 : ℝ) ≤ (n : ℝ) ^ 2 := one_le_pow₀ hN
-  have hN3 : (1 : ℝ) ≤ (n : ℝ) ^ 3 := one_le_pow₀ hN
-  have hlt2 : y < (n : ℝ) + 1 := by nlinarith
-  have hfr : Int.fract y = y - (n : ℝ) := by
-    rw [Int.fract_eq_iff]
-    refine ⟨by linarith [hlt], by linarith [hlt2], n, ?_⟩
-    rw [Int.cast_natCast]
-    ring
-  rw [hfr]
-  obtain ⟨d, hdd⟩ : ∃ d : ℝ, d = y - (n : ℝ) := ⟨_, rfl⟩
-  rw [← hdd]
-  have hd : 0 < d := by grind
-  have hS : d * (4 * (n : ℝ) ^ 3 + 6 * (n : ℝ) ^ 2 * d + 4 * (n : ℝ) * d ^ 2 + d ^ 3) = 10 := by grind
-  have hinv : 1 / d =
-      (4 * (n : ℝ) ^ 3 + 6 * (n : ℝ) ^ 2 * d + 4 * (n : ℝ) * d ^ 2 + d ^ 3) / 10 := by
-    rw [div_eq_div_iff hd.ne' (by norm_num)]
+  obtain ⟨Y, hY⟩ : ∃ Y : ℝ, Y = ((10 : ℝ) + (n : ℝ) ^ 4) ^ ((1 : ℝ) / 4) := ⟨_, rfl⟩
+  rw [← hY]
+  have hY0 : 0 ≤ Y := by rw [hY]; exact Real.rpow_nonneg hB _
+  have hY4 : Y ^ 4 = 10 + (n : ℝ) ^ 4 := by
+    rw [hY, ← Real.rpow_natCast, ← Real.rpow_mul hB]; norm_num
+  have hlt : (n : ℝ) < Y := lt_of_pow_lt_pow_left₀ 4 hY0 (by rw [hY4]; linarith)
+  have hq2 : (1 : ℝ) ≤ (n : ℝ) ^ 2 := one_le_pow₀ hN
+  have hq3 : (1 : ℝ) ≤ (n : ℝ) ^ 3 := one_le_pow₀ hN
+  have hlt2 : Y < n + 1 := lt_of_pow_lt_pow_left₀ 4 (by linarith) (by rw [hY4]; nlinarith)
+  have hfl : ⌊Y⌋ = (n : ℤ) := Int.floor_eq_iff.2 ⟨by push_cast; linarith, by push_cast; linarith⟩
+  have hd0 : 0 < Y - n := by linarith
+  have hS : (Y - n) * (Y ^ 3 + n * Y ^ 2 + n ^ 2 * Y + n ^ 3) = 10 := by linear_combination hY4
+  have hinv : 1 / Int.fract Y = (Y ^ 3 + n * Y ^ 2 + n ^ 2 * Y + n ^ 3) / 10 := by
+    unfold Int.fract; rw [hfl]; push_cast
+    rw [div_eq_div_iff hd0.ne' (by norm_num)]
     linear_combination (-1 : ℝ) * hS
   rw [hinv]
-  have q1 : 0 < 6 * (n : ℝ) ^ 2 * d := mul_pos (mul_pos (by norm_num) (pow_pos hN0 2)) hd
-  have q2 : 0 < 4 * (n : ℝ) * d ^ 2 := mul_pos (mul_pos (by norm_num) hN0) (pow_pos hd 2)
-  have q3 : 0 < d ^ 3 := pow_pos hd 3
-  have e : 15 - (n : ℝ) * (6 * (n : ℝ) ^ 2 * d + 4 * (n : ℝ) * d ^ 2 + d ^ 3) =
-      5 * (n : ℝ) ^ 2 * d ^ 2 + 5 * (n : ℝ) * d ^ 3 + 3 / 2 * d ^ 4 := by
-    linear_combination (-3 / 2 : ℝ) * hS
-  have r1 : 0 < 5 * (n : ℝ) ^ 2 * d ^ 2 :=
-    mul_pos (mul_pos (by norm_num) (pow_pos hN0 2)) (pow_pos hd 2)
-  have r2 : 0 < 5 * (n : ℝ) * d ^ 3 := mul_pos (mul_pos (by norm_num) hN0) (pow_pos hd 3)
-  have r3 : 0 < 3 / 2 * d ^ 4 := mul_pos (by norm_num) (pow_pos hd 4)
-  have hkey : (n : ℝ) * (6 * (n : ℝ) ^ 2 * d + 4 * (n : ℝ) * d ^ 2 + d ^ 3) < 15 := by grind
-  have h3 : (6 * (n : ℝ) ^ 2 * d + 4 * (n : ℝ) * d ^ 2 + d ^ 3) / 10 < 3 / (2 * (n : ℝ)) := by
-    rw [div_lt_div_iff₀ (by norm_num) (by linarith [hN0])]
-    have e2 : (6 * (n : ℝ) ^ 2 * d + 4 * (n : ℝ) * d ^ 2 + d ^ 3) * (2 * (n : ℝ)) =
-        2 * ((n : ℝ) * (6 * (n : ℝ) ^ 2 * d + 4 * (n : ℝ) * d ^ 2 + d ^ 3)) := by
-      ring
-    linarith [e2, hkey]
+  have hkey : (n : ℝ) * (Y ^ 3 + n * Y ^ 2 + n ^ 2 * Y + n ^ 3 - 4 * n ^ 3) < 15 := by
+    nlinarith [hS, mul_pos (pow_pos hn0 2) (pow_pos hd0 2), mul_pos hn0 (pow_pos hd0 3),
+      pow_pos hd0 4]
   constructor
-  · linarith [q1, q2, q3]
-  · linarith [h3]
+  · nlinarith [mul_pos (pow_pos hn0 2) hd0, mul_pos hn0 (pow_pos hd0 2), pow_pos hd0 3]
+  · have h3 : (Y ^ 3 + n * Y ^ 2 + n ^ 2 * Y + n ^ 3 - 4 * n ^ 3) / 10 < 3 / (2 * (n : ℝ)) := by
+      rw [div_lt_div_iff₀ (by norm_num) (by linarith)]
+      nlinarith [hkey]
+    linarith [h3]
 
-theorem floor_eq (n : ℕ) (hn : 1 ≤ n) (P : ℤ) (h1 : (P : ℝ) ≤ 2 * (n : ℝ) ^ 3 / 5)
-    (h2 : 2 * (n : ℝ) ^ 3 / 5 + 3 / (2 * (n : ℝ)) ≤ (P : ℝ) + 1) : a n = P := by
+theorem gen (n : ℕ) (hn : 1 ≤ n) (P : ℤ) (h1 : 5 * P ≤ 2 * (n : ℤ) ^ 3)
+    (h2 : 15 ≤ 2 * (n : ℤ) * (5 * P + 5 - 2 * (n : ℤ) ^ 3)) : a n = P := by
   have hb := bounds n hn
+  have hN : (1 : ℝ) ≤ n := by exact_mod_cast hn
+  have hn0 : (0 : ℝ) < n := by linarith
+  have h1' : 5 * (P : ℝ) ≤ 2 * (n : ℝ) ^ 3 := by exact_mod_cast h1
+  have h2' : 15 ≤ 2 * (n : ℝ) * (5 * P + 5 - 2 * (n : ℝ) ^ 3) := by exact_mod_cast h2
+  have h3 : 3 / (2 * (n : ℝ)) ≤ (5 * P + 5 - 2 * (n : ℝ) ^ 3) / 5 := by
+    rw [div_le_div_iff₀ (by linarith) (by norm_num)]; linarith
   unfold a
   rw [Int.floor_eq_iff]
-  exact ⟨by linarith [hb.1, h1], by linarith [hb.2, h2]⟩
+  exact ⟨by linarith [hb.1], by linarith [hb.2]⟩
 
 theorem f0 (k : ℕ) (hk : 1 ≤ k) : a (5 * k) = 50 * (k : ℤ) ^ 3 := by
-  have hK : (1 : ℝ) ≤ (k : ℝ) := by exact_mod_cast hk
-  have e : 2 * (5 * (k : ℝ)) ^ 3 / 5 = 50 * (k : ℝ) ^ 3 := by ring
-  have hq : 3 / (2 * (5 * (k : ℝ))) ≤ 1 := by
-    rw [div_le_iff₀ (by linarith [hK])]
-    linarith [hK]
-  apply floor_eq (5 * k) (by omega)
-  · aesop
-  · aesop
+  apply gen <;> push_cast <;> nlinarith
 
 theorem f1 (k : ℕ) (hk : 1 ≤ k) :
     a (5 * k + 1) = 50 * (k : ℤ) ^ 3 + 30 * (k : ℤ) ^ 2 + 6 * (k : ℤ) := by
-  have hK : (1 : ℝ) ≤ (k : ℝ) := by exact_mod_cast hk
-  have e : 2 * (5 * (k : ℝ) + 1) ^ 3 / 5 =
-      50 * (k : ℝ) ^ 3 + 30 * (k : ℝ) ^ 2 + 6 * (k : ℝ) + 2 / 5 := by ring
-  have hq : 3 / (2 * (5 * (k : ℝ) + 1)) ≤ 3 / 5 := by
-    rw [div_le_iff₀ (by linarith [hK])]
-    linarith [hK]
-  apply floor_eq (5 * k + 1) (by omega)
-  · push_cast
-    linarith [e]
-  · push_cast
-    linarith [e, hq]
+  apply gen <;> push_cast <;> nlinarith
 
 theorem f2 (k : ℕ) :
     a (5 * k + 2) = 50 * (k : ℤ) ^ 3 + 60 * (k : ℤ) ^ 2 + 24 * (k : ℤ) + 3 := by
-  have hK : (0 : ℝ) ≤ (k : ℝ) := Nat.cast_nonneg k
-  have e : 2 * (5 * (k : ℝ) + 2) ^ 3 / 5 =
-      50 * (k : ℝ) ^ 3 + 60 * (k : ℝ) ^ 2 + 24 * (k : ℝ) + 3 + 1 / 5 := by ring
-  have hq : 3 / (2 * (5 * (k : ℝ) + 2)) ≤ 4 / 5 := by
-    rw [div_le_iff₀ (by linarith [hK])]
-    linarith [hK]
-  apply floor_eq (5 * k + 2) (by omega)
-  · aesop
-  · push_cast
-    linarith [e, hq]
+  apply gen <;> push_cast <;> nlinarith
 
 theorem f3 (k : ℕ) (hk : 1 ≤ k) :
     a (5 * k + 3) = 50 * (k : ℤ) ^ 3 + 90 * (k : ℤ) ^ 2 + 54 * (k : ℤ) + 10 := by
-  have hK : (1 : ℝ) ≤ (k : ℝ) := by exact_mod_cast hk
-  have e : 2 * (5 * (k : ℝ) + 3) ^ 3 / 5 =
-      50 * (k : ℝ) ^ 3 + 90 * (k : ℝ) ^ 2 + 54 * (k : ℝ) + 10 + 4 / 5 := by ring
-  have hq : 3 / (2 * (5 * (k : ℝ) + 3)) ≤ 1 / 5 := by
-    rw [div_le_iff₀ (by linarith [hK])]
-    linarith [hK]
-  apply floor_eq (5 * k + 3) (by omega)
-  · push_cast
-    linarith [e]
-  · push_cast
-    linarith [e, hq]
+  apply gen <;> push_cast <;> nlinarith
 
 theorem f4 (k : ℕ) :
     a (5 * k + 4) = 50 * (k : ℤ) ^ 3 + 120 * (k : ℤ) ^ 2 + 96 * (k : ℤ) + 25 := by
-  have hK : (0 : ℝ) ≤ (k : ℝ) := Nat.cast_nonneg k
-  have e : 2 * (5 * (k : ℝ) + 4) ^ 3 / 5 =
-      50 * (k : ℝ) ^ 3 + 120 * (k : ℝ) ^ 2 + 96 * (k : ℝ) + 25 + 3 / 5 := by ring
-  have hq : 3 / (2 * (5 * (k : ℝ) + 4)) ≤ 2 / 5 := by
-    rw [div_le_iff₀ (by linarith [hK])]
-    linarith [hK]
-  apply floor_eq (5 * k + 4) (by omega)
-  · push_cast
-    linarith [e]
-  · push_cast
-    linarith [e, hq]
+  apply gen <;> push_cast <;> nlinarith
 
-/-- The correction term: 5 * a(n) = 2 * n^3 - c(n) for n >= 4. -/
-def c (n : ℕ) : ℤ :=
-  if n % 5 = 0 then 0 else if n % 5 = 1 then 2 else if n % 5 = 2 then 1 else
-    if n % 5 = 3 then 4 else 3
-
-theorem cper (j : ℕ) : c (j + 5) = c j := by
-  unfold c
-  rw [show (j + 5) % 5 = j % 5 by omega]
-
-theorem closed (n : ℕ) (hn : 4 ≤ n) : 5 * a n = 2 * (n : ℤ) ^ 3 - c n := by
+theorem closed (n : ℕ) (hn : 4 ≤ n) : a n = 2 * (n : ℤ) ^ 3 / 5 := by
   obtain ⟨k, h | h | h | h | h⟩ : ∃ k, n = 5 * k ∨ n = 5 * k + 1 ∨ n = 5 * k + 2 ∨
       n = 5 * k + 3 ∨ n = 5 * k + 4 := ⟨n / 5, by omega⟩
-  · subst h
-    have hc : c (5 * k) = 0 := by
-      unfold c
-      rw [if_pos (show 5 * k % 5 = 0 by omega)]
-    rw [f0 k (by omega), hc]
-    push_cast
-    ring
-  · subst h
-    have hc : c (5 * k + 1) = 2 := by
-      unfold c
-      rw [if_neg (show ¬ ((5 * k + 1) % 5 = 0) by omega),
-        if_pos (show (5 * k + 1) % 5 = 1 by omega)]
-    rw [f1 k (by omega), hc]
-    push_cast
-    ring
-  · subst h
-    have hc : c (5 * k + 2) = 1 := by
-      unfold c
-      rw [if_neg (show ¬ ((5 * k + 2) % 5 = 0) by omega),
-        if_neg (show ¬ ((5 * k + 2) % 5 = 1) by omega),
-        if_pos (show (5 * k + 2) % 5 = 2 by omega)]
-    rw [f2 k, hc]
-    push_cast
-    ring
-  · subst h
-    have hc : c (5 * k + 3) = 4 := by
-      unfold c
-      rw [if_neg (show ¬ ((5 * k + 3) % 5 = 0) by omega),
-        if_neg (show ¬ ((5 * k + 3) % 5 = 1) by omega),
-        if_neg (show ¬ ((5 * k + 3) % 5 = 2) by omega),
-        if_pos (show (5 * k + 3) % 5 = 3 by omega)]
-    rw [f3 k (by omega), hc]
-    push_cast
-    ring
-  · subst h
-    have hc : c (5 * k + 4) = 3 := by
-      unfold c
-      rw [if_neg (show ¬ ((5 * k + 4) % 5 = 0) by omega),
-        if_neg (show ¬ ((5 * k + 4) % 5 = 1) by omega),
-        if_neg (show ¬ ((5 * k + 4) % 5 = 2) by omega),
-        if_neg (show ¬ ((5 * k + 4) % 5 = 3) by omega)]
-    rw [f4 k, hc]
-    push_cast
-    ring
+  · subst h; rw [f0 k (by omega)]; push_cast; ring_nf; omega
+  · subst h; rw [f1 k (by omega)]; push_cast; ring_nf; omega
+  · subst h; rw [f2 k]; push_cast; ring_nf; omega
+  · subst h; rw [f3 k (by omega)]; push_cast; ring_nf; omega
+  · subst h; rw [f4 k]; push_cast; ring_nf; omega
 
 theorem recur (n : ℕ) (hn : 12 ≤ n) : a n = 3 * a (n - 1) - 3 * a (n - 2) + a (n - 3) +
     a (n - 5) - 3 * a (n - 6) + 3 * a (n - 7) - a (n - 8) := by
@@ -209,40 +94,19 @@ theorem recur (n : ℕ) (hn : 12 ≤ n) : a n = 3 * a (n - 1) - 3 * a (n - 2) + 
     show m + 12 - 3 = m + 9 by omega, show m + 12 - 5 = m + 7 by omega,
     show m + 12 - 6 = m + 6 by omega, show m + 12 - 7 = m + 5 by omega,
     show m + 12 - 8 = m + 4 by omega]
-  have h12 := closed (m + 12) (by omega)
-  have h11 := closed (m + 11) (by omega)
-  have h10 := closed (m + 10) (by omega)
-  have h9 := closed (m + 9) (by omega)
-  have h7 := closed (m + 7) (by omega)
-  have h6 := closed (m + 6) (by omega)
-  have h5 := closed (m + 5) (by omega)
-  have h4 := closed (m + 4) (by omega)
-  have e12 : c (m + 12) = c (m + 7) := by
-    have h := cper (m + 7)
-    rw [show m + 7 + 5 = m + 12 by omega] at h
-    exact h
-  have e11 : c (m + 11) = c (m + 6) := by
-    have h := cper (m + 6)
-    rw [show m + 6 + 5 = m + 11 by omega] at h
-    exact h
-  have e10 : c (m + 10) = c (m + 5) := by
-    have h := cper (m + 5)
-    rw [show m + 5 + 5 = m + 10 by omega] at h
-    exact h
-  have e9 : c (m + 9) = c (m + 4) := by
-    have h := cper (m + 4)
-    rw [show m + 4 + 5 = m + 9 by omega] at h
-    exact h
-  rw [e12] at h12
-  rw [e11] at h11
-  rw [e10] at h10
-  rw [e9] at h9
-  push_cast at h12 h11 h10 h9 h7 h6 h5 h4
-  have key : (5 : ℤ) * (a (m + 12) - (3 * a (m + 11) - 3 * a (m + 10) + a (m + 9) +
-      a (m + 7) - 3 * a (m + 6) + 3 * a (m + 5) - a (m + 4))) = 0 := by
-    linear_combination h12 - 3 * h11 + 3 * h10 - h9 - h7 + 3 * h6 - 3 * h5 + h4
-  have key2 := (mul_eq_zero.mp key).resolve_left (by norm_num)
-  linarith [key2]
+  rw [closed (m + 12) (by omega), closed (m + 11) (by omega), closed (m + 10) (by omega),
+    closed (m + 9) (by omega), closed (m + 7) (by omega), closed (m + 6) (by omega),
+    closed (m + 5) (by omega), closed (m + 4) (by omega)]
+  push_cast
+  have p12 : 2 * ((m : ℤ) + 12) ^ 3 / 5 = 2 * ((m : ℤ) + 7) ^ 3 / 5 + 2 * (3 * (m : ℤ) ^ 2 + 57 * m + 277) := by
+    rw [show 2 * ((m : ℤ) + 12) ^ 3 = 2 * ((m : ℤ) + 7) ^ 3 + 5 * (2 * (3 * (m : ℤ) ^ 2 + 57 * m + 277)) by ring]; omega
+  have p11 : 2 * ((m : ℤ) + 11) ^ 3 / 5 = 2 * ((m : ℤ) + 6) ^ 3 / 5 + 2 * (3 * (m : ℤ) ^ 2 + 51 * m + 223) := by
+    rw [show 2 * ((m : ℤ) + 11) ^ 3 = 2 * ((m : ℤ) + 6) ^ 3 + 5 * (2 * (3 * (m : ℤ) ^ 2 + 51 * m + 223)) by ring]; omega
+  have p10 : 2 * ((m : ℤ) + 10) ^ 3 / 5 = 2 * ((m : ℤ) + 5) ^ 3 / 5 + 2 * (3 * (m : ℤ) ^ 2 + 45 * m + 175) := by
+    rw [show 2 * ((m : ℤ) + 10) ^ 3 = 2 * ((m : ℤ) + 5) ^ 3 + 5 * (2 * (3 * (m : ℤ) ^ 2 + 45 * m + 175)) by ring]; omega
+  have p9 : 2 * ((m : ℤ) + 9) ^ 3 / 5 = 2 * ((m : ℤ) + 4) ^ 3 / 5 + 2 * (3 * (m : ℤ) ^ 2 + 39 * m + 133) := by
+    rw [show 2 * ((m : ℤ) + 9) ^ 3 = 2 * ((m : ℤ) + 4) ^ 3 + 5 * (2 * (3 * (m : ℤ) ^ 2 + 39 * m + 133)) by ring]; omega
+  omega
 
 end M03A184634
 
