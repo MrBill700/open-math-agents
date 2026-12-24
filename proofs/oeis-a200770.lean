@@ -94,35 +94,25 @@ lemma sum_snoc {L : ℕ} (f : (Fin (L + 1) → Fin 3) → ℕ) :
 
 lemma numOcc_snoc {L : ℕ} (w : Fin L → Fin 3) (x v : Fin 3) :
     numOcc (Fin.snoc w x : Fin (L + 1) → Fin 3) v = numOcc w v + if x = v then 1 else 0 := by
-  unfold numOcc
-  rw [Finset.card_filter, Finset.card_filter, Fin.sum_univ_castSucc]
-  simp only [Fin.snoc_castSucc, Fin.snoc_last]
+  simp only [numOcc, Finset.card_filter, Fin.sum_univ_castSucc, Fin.snoc_castSucc, Fin.snoc_last]
 
 lemma pre_snoc_castSucc {L : ℕ} (w : Fin L → Fin 3) (x : Fin 3) (q : Fin L) :
     pre (Fin.snoc w x : Fin (L + 1) → Fin 3) q.castSucc = pre w q := by
-  unfold pre
-  rw [Fin.sum_univ_castSucc]
-  simp only [Fin.castSucc_lt_castSucc_iff, Fin.snoc_castSucc]
-  rw [if_neg (not_lt.mpr (Fin.castSucc_lt_last q).le), add_zero]
+  simp [pre, Fin.sum_univ_castSucc, not_lt.mpr (Fin.castSucc_lt_last q).le]
 
 lemma pre_snoc_last {L : ℕ} (w : Fin L → Fin 3) (x : Fin 3) :
     pre (Fin.snoc w x : Fin (L + 1) → Fin 3) (Fin.last L) = ∑ k : Fin L, (w k).val := by
-  unfold pre
-  rw [Fin.sum_univ_castSucc]
-  simp only [Fin.castSucc_lt_last, if_true, Fin.snoc_castSucc, lt_self_iff_false, if_false,
-    add_zero]
+  simp [pre, Fin.sum_univ_castSucc]
 
 lemma sum_val {L : ℕ} (w : Fin L → Fin 3) :
     ∑ k : Fin L, (w k).val = numOcc w 1 + 2 * numOcc w 2 := by
-  unfold numOcc
-  rw [Finset.card_filter, Finset.card_filter, Finset.mul_sum, ← Finset.sum_add_distrib]
+  simp only [numOcc, Finset.card_filter, Finset.mul_sum, ← Finset.sum_add_distrib]
   refine Finset.sum_congr rfl (fun k _ => ?_)
   generalize w k = y; fin_cases y <;> rfl
 
 lemma numOcc_total {L : ℕ} (w : Fin L → Fin 3) :
     numOcc w 0 + numOcc w 1 + numOcc w 2 = L := by
-  unfold numOcc
-  simp only [Finset.card_filter, ← Finset.sum_add_distrib]
+  simp only [numOcc, Finset.card_filter, ← Finset.sum_add_distrib]
   calc _ = ∑ _k : Fin L, 1 := Finset.sum_congr rfl (fun k _ => by
           generalize w k = x; fin_cases x <;> rfl)
     _ = L := by simp
@@ -130,10 +120,8 @@ lemma numOcc_total {L : ℕ} (w : Fin L → Fin 3) :
 lemma loc_snoc {L : ℕ} (w : Fin L → Fin 3) (x : Fin 3) :
     Loc (Fin.snoc w x : Fin (L + 1) → Fin 3) ↔
       Loc w ∧ numOcc w 1 + 2 * numOcc w 2 ≤ L * x.val := by
-  unfold Loc
-  rw [Fin.forall_fin_succ']
-  simp only [pre_snoc_castSucc, pre_snoc_last, Fin.snoc_castSucc, Fin.snoc_last,
-    Fin.val_castSucc, Fin.val_last, sum_val]
+  simp only [Loc, Fin.forall_fin_succ', pre_snoc_castSucc, pre_snoc_last, Fin.snoc_castSucc,
+    Fin.snoc_last, Fin.val_castSucc, Fin.val_last, sum_val]
 
 /-! ## Counting by numbers of letters -/
 
@@ -141,12 +129,6 @@ lemma loc_snoc {L : ℕ} (w : Fin L → Fin 3) (x : Fin 3) :
 def N (L z o t : ℕ) : ℕ :=
   ∑ w : Fin L → Fin 3,
     if Loc w ∧ numOcc w 0 = z ∧ numOcc w 1 = o ∧ numOcc w 2 = t then 1 else 0
-
-lemma ite_iff {P Q : Prop} [Decidable P] [Decidable Q] (h : P ↔ Q) :
-    (if P then 1 else 0 : ℕ) = if Q then 1 else 0 := by
-  by_cases hQ : Q
-  · rw [if_pos (h.2 hQ), if_pos hQ]
-  · rw [if_neg (fun hP => hQ (h.1 hP)), if_neg hQ]
 
 lemma N_zero : N 0 0 0 0 = 1 := by
   simp [N, Loc, numOcc]
@@ -157,44 +139,18 @@ lemma N_succ (L z o t : ℕ) : N (L + 1) z o t =
     (if t ≠ 0 then N L z o (t - 1) else 0) := by
   unfold N
   rw [sum_snoc, Fin.sum_univ_three]
-  have h01 : ((0 : Fin 3) = 1) = False := eq_false (by decide)
-  have h02 : ((0 : Fin 3) = 2) = False := eq_false (by decide)
-  have h10 : ((1 : Fin 3) = 0) = False := eq_false (by decide)
-  have h12 : ((1 : Fin 3) = 2) = False := eq_false (by decide)
-  have h20 : ((2 : Fin 3) = 0) = False := eq_false (by decide)
-  have h21 : ((2 : Fin 3) = 1) = False := eq_false (by decide)
-  simp only [loc_snoc, numOcc_snoc, h01, h02, h10, h12, h20, h21, if_true, if_false, add_zero,
+  simp only [loc_snoc, numOcc_snoc, Fin.isValue, Fin.reduceEq, if_true, if_false, add_zero,
     Fin.val_zero, Fin.val_one, Fin.val_two, mul_zero, mul_one]
   congr 1
   congr 1
-  · split_ifs with h
-    · refine Finset.sum_congr rfl (fun w _ => ite_iff ?_)
+  all_goals
+    split_ifs with h
+    · refine Finset.sum_congr rfl (fun w _ => if_congr ?_ rfl rfl)
       have := numOcc_total w
-      constructor
-      · rintro ⟨⟨hl, hs⟩, h0, h1, h2⟩; exact ⟨hl, by omega, by omega, by omega⟩
-      · rintro ⟨hl, h0, h1, h2⟩; exact ⟨⟨hl, by omega⟩, by omega, by omega, by omega⟩
+      grind
     · refine Finset.sum_eq_zero (fun w _ => if_neg ?_)
-      rintro ⟨⟨hl, hs⟩, h0, h1, h2⟩
-      exact h ⟨by omega, by omega, by omega⟩
-  · split_ifs with h
-    · refine Finset.sum_congr rfl (fun w _ => ite_iff ?_)
       have := numOcc_total w
-      constructor
-      · rintro ⟨⟨hl, hs⟩, h0, h1, h2⟩; exact ⟨hl, by omega, by omega, by omega⟩
-      · rintro ⟨hl, h0, h1, h2⟩; exact ⟨⟨hl, by omega⟩, by omega, by omega, by omega⟩
-    · refine Finset.sum_eq_zero (fun w _ => if_neg ?_)
-      rintro ⟨⟨hl, hs⟩, h0, h1, h2⟩
-      have := numOcc_total w
-      exact h ⟨by omega, by omega⟩
-  · split_ifs with h
-    · refine Finset.sum_congr rfl (fun w _ => ite_iff ?_)
-      have := numOcc_total w
-      constructor
-      · rintro ⟨⟨hl, hs⟩, h0, h1, h2⟩; exact ⟨hl, by omega, by omega, by omega⟩
-      · rintro ⟨hl, h0, h1, h2⟩; exact ⟨⟨hl, by omega⟩, by omega, by omega, by omega⟩
-    · refine Finset.sum_eq_zero (fun w _ => if_neg ?_)
-      rintro ⟨⟨hl, hs⟩, h0, h1, h2⟩
-      exact h (by omega)
+      grind
 
 lemma N_eq : ∀ L z o t : ℕ, z + o + t = L → N L z o t = (o + min z t).choose o
   | 0, z, o, t, h => by
@@ -247,7 +203,7 @@ lemma a_eq_sum (n : ℕ) : a n = ∑ w : Fin n → Fin 3,
     if Loc w ∧ Bal3 (numOcc w 0) (numOcc w 1) (numOcc w 2) then 1 else 0 := by
   unfold a
   rw [Finset.card_filter]
-  refine Finset.sum_congr rfl (fun w _ => ite_iff ?_)
+  refine Finset.sum_congr rfl (fun w _ => if_congr ?_ rfl rfl)
   unfold Valid Bal3
   rw [avg_iff, forall_fin3]
 
@@ -271,12 +227,13 @@ lemma sum_split1 {L : ℕ} (P : ℕ → ℕ → ℕ → Prop) [∀ p q r, Decida
     (∑ w : Fin L → Fin 3, if Loc w ∧ P (numOcc w 0) (numOcc w 1) (numOcc w 2) then 1 else 0) =
       N L p₁ q₁ r₁ := by
   unfold N
-  refine Finset.sum_congr rfl (fun w _ => ite_iff ?_)
+  refine Finset.sum_congr rfl (fun w _ => if_congr ?_ rfl rfl)
   rw [h _ _ _ (numOcc_total w)]
 
 lemma a_3m (m : ℕ) : a (3 * m) = (2 * m).choose m := by
   rw [a_eq_sum, sum_split1 Bal3 m m m (fun p q r hs => by unfold Bal3; omega),
-    N_eq _ _ _ _ (by ring), show m + min m m = 2 * m by omega]
+    N_eq _ _ _ _ (by ring)]
+  simp [two_mul]
 
 lemma a_3m1 (m : ℕ) : a (3 * m + 1) = 2 * (2 * m).choose m + (2 * m + 1).choose (m + 1) := by
   rw [a_eq_sum, sum_split3 Bal3 (m + 1) m m m (m + 1) m m m (m + 1) (fun p q r hs => by
@@ -318,27 +275,21 @@ lemma hb3 (m : ℕ) : ((2 * (m + 1)).choose (m + 1) : ℚ) * ((m : ℚ) + 1) =
   push_cast at h'
   linarith
 
-lemma q0 (m k k' : ℕ) (hk : k = 3 * m) (hk' : k' = 3 * m + 1) :
-    (a k' : ℚ) = (4 * m + 3) / (m + 1) * a k := by
-  subst hk hk'
+lemma q0 (m : ℕ) : (a (3 * m + 1) : ℚ) = (4 * m + 3) / (m + 1) * a (3 * m) := by
   rw [a_3m1, a_3m]
   have hm : (m : ℚ) + 1 ≠ 0 := by positivity
   rw [div_mul_eq_mul_div, eq_div_iff hm]
   push_cast
   linear_combination hb1 m
 
-lemma q1 (m k k' : ℕ) (hk : k = 3 * m + 1) (hk' : k' = 3 * m + 2) :
-    (a k' : ℚ) = 3 * (2 * m + 1) / (4 * m + 3) * a k := by
-  subst hk hk'
+lemma q1 (m : ℕ) : (a (3 * m + 2) : ℚ) = 3 * (2 * m + 1) / (4 * m + 3) * a (3 * m + 1) := by
   rw [a_3m2, a_3m1]
   have hm : (4 * m : ℚ) + 3 ≠ 0 := by positivity
   rw [div_mul_eq_mul_div, eq_div_iff hm]
   push_cast
   linear_combination 6 * hb1 m
 
-lemma q2 (m k k' : ℕ) (hk : k = 3 * m + 2) (hk' : k' = 3 * m + 3) :
-    (a k' : ℚ) = 2 / 3 * a k := by
-  subst hk hk'
+lemma q2 (m : ℕ) : (a (3 * m + 3) : ℚ) = 2 / 3 * a (3 * m + 2) := by
   rw [show 3 * m + 3 = 3 * (m + 1) by ring, a_3m, a_3m2]
   have hm : (m : ℚ) + 1 ≠ 0 := by positivity
   have hD : ((2 * (m + 1)).choose (m + 1) : ℚ) = 2 * ((2 * m + 1).choose (m + 1) : ℚ) :=
@@ -349,67 +300,39 @@ lemma q2 (m k k' : ℕ) (hk : k = 3 * m + 2) (hk' : k' = 3 * m + 3) :
 
 /-! ## The recurrence -/
 
-lemma rec_q (n : ℕ) (hn : 5 ≤ n) :
-    ((n : ℚ) + 2) * (2770 * (n : ℚ) - 4893) * (a n : ℚ)
-      + 3 * (1090 * (n : ℚ) ^ 2 - 4919 * (n : ℚ) + 1654) * (a (n - 1) : ℚ)
-      + 4686 * (a (n - 2) : ℚ)
-      + 2 * (-5540 * (n : ℚ) ^ 2 + 7016 * (n : ℚ) + 17127) * (a (n - 3) : ℚ)
-      - 6 * (1090 * (n : ℚ) - 2739) * (2 * (n : ℚ) - 7) * (a (n - 4) : ℚ) = 0 := by
-  obtain ⟨m, rfl | rfl | rfl⟩ : ∃ m, n = 3 * m + 5 ∨ n = 3 * m + 6 ∨ n = 3 * m + 7 :=
-    ⟨(n - 5) / 3, by omega⟩
-  · have e5 := q1 (m + 1) (3 * m + 4) (3 * m + 5) (by ring) (by ring)
-    have e4 := q0 (m + 1) (3 * m + 3) (3 * m + 4) (by ring) (by ring)
-    have e3 := q2 m (3 * m + 2) (3 * m + 3) rfl rfl
-    have e2 := q1 m (3 * m + 1) (3 * m + 2) rfl rfl
-    simp only [show 3 * m + 5 - 1 = 3 * m + 4 by omega, show 3 * m + 5 - 2 = 3 * m + 3 by omega,
-      show 3 * m + 5 - 3 = 3 * m + 2 by omega, show 3 * m + 5 - 4 = 3 * m + 1 by omega]
-    rw [e5, e4, e3, e2]
-    push_cast
-    have h1 : (m : ℚ) + 1 ≠ 0 := by positivity
-    have h2 : (m : ℚ) + 1 + 1 ≠ 0 := by positivity
-    have h3 : 4 * (m : ℚ) + 3 ≠ 0 := by positivity
-    have h4 : 4 * ((m : ℚ) + 1) + 3 ≠ 0 := by positivity
-    field_simp
-    ring
-  · have e6 := q2 (m + 1) (3 * m + 5) (3 * m + 6) (by ring) (by ring)
-    have e5 := q1 (m + 1) (3 * m + 4) (3 * m + 5) (by ring) (by ring)
-    have e4 := q0 (m + 1) (3 * m + 3) (3 * m + 4) (by ring) (by ring)
-    have e3 := q2 m (3 * m + 2) (3 * m + 3) rfl rfl
-    simp only [show 3 * m + 6 - 1 = 3 * m + 5 by omega, show 3 * m + 6 - 2 = 3 * m + 4 by omega,
-      show 3 * m + 6 - 3 = 3 * m + 3 by omega, show 3 * m + 6 - 4 = 3 * m + 2 by omega]
-    rw [e6, e5, e4, e3]
-    push_cast
-    have h1 : (m : ℚ) + 1 ≠ 0 := by positivity
-    have h2 : (m : ℚ) + 1 + 1 ≠ 0 := by positivity
-    have h4 : 4 * ((m : ℚ) + 1) + 3 ≠ 0 := by positivity
-    field_simp
-    ring
-  · have e7 := q0 (m + 2) (3 * m + 6) (3 * m + 7) (by ring) (by ring)
-    have e6 := q2 (m + 1) (3 * m + 5) (3 * m + 6) (by ring) (by ring)
-    have e5 := q1 (m + 1) (3 * m + 4) (3 * m + 5) (by ring) (by ring)
-    have e4 := q0 (m + 1) (3 * m + 3) (3 * m + 4) (by ring) (by ring)
-    simp only [show 3 * m + 7 - 1 = 3 * m + 6 by omega, show 3 * m + 7 - 2 = 3 * m + 5 by omega,
-      show 3 * m + 7 - 3 = 3 * m + 4 by omega, show 3 * m + 7 - 4 = 3 * m + 3 by omega]
-    rw [e7, e6, e5, e4]
-    push_cast
-    have h1 : (m : ℚ) + 1 ≠ 0 := by positivity
-    have h2 : (m : ℚ) + 1 + 1 ≠ 0 := by positivity
-    have h3 : (m : ℚ) + 2 + 1 ≠ 0 := by positivity
-    have h4 : 4 * ((m : ℚ) + 1) + 3 ≠ 0 := by positivity
-    field_simp
-    ring
-
-theorem main_proof : ∀ n : ℕ, 5 ≤ n →
-    ((n : ℤ) + 2) * (2770 * (n : ℤ) - 4893) * (a n : ℤ)
-      + 3 * (1090 * (n : ℤ) ^ 2 - 4919 * (n : ℤ) + 1654) * (a (n - 1) : ℤ)
-      + 4686 * (a (n - 2) : ℤ)
-      + 2 * (-5540 * (n : ℤ) ^ 2 + 7016 * (n : ℤ) + 17127) * (a (n - 3) : ℤ)
-      - 6 * (1090 * (n : ℤ) - 2739) * (2 * (n : ℤ) - 7) * (a (n - 4) : ℤ) = 0 := by
-  intro n hn
-  have h := rec_q n hn
-  exact_mod_cast h
-
 end OMA.S_oeis_a200770
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a200770.main :=
-  OMA.S_oeis_a200770.main_proof
+open OMA.S_oeis_a200770
+
+theorem OMA.solution : type_of% @OMA.S_oeis_a200770.main := by
+  intro n hn
+  obtain ⟨m, rfl | rfl | rfl⟩ : ∃ m, n = 3 * m + 5 ∨ n = 3 * m + 6 ∨ n = 3 * m + 7 :=
+    ⟨(n - 5) / 3, by omega⟩
+  all_goals (simp only [Nat.reduceSubDiff]; qify)
+  · have e5 := q1 (m + 1)
+    have e4 := q0 (m + 1)
+    have e3 := q2 m
+    have e2 := q1 m
+    ring_nf at e5 e4 e3 e2 ⊢
+    simp only [e5, e4, e3, e2]
+    push_cast
+    field_simp
+    ring
+  · have e6 := q2 (m + 1)
+    have e5 := q1 (m + 1)
+    have e4 := q0 (m + 1)
+    have e3 := q2 m
+    ring_nf at e6 e5 e4 e3 ⊢
+    simp only [e6, e5, e4, e3]
+    push_cast
+    field_simp
+    ring
+  · have e7 := q0 (m + 2)
+    have e6 := q2 (m + 1)
+    have e5 := q1 (m + 1)
+    have e4 := q0 (m + 1)
+    ring_nf at e7 e6 e5 e4 ⊢
+    simp only [e7, e6, e5, e4]
+    push_cast
+    field_simp
+    ring
