@@ -181,175 +181,39 @@ lemma W_zeroB (r : Fin 6 × Fin 6 × Fin 6 × Fin 6) : W 0 r = if hrowB r = true
   · rw [if_pos hr, if_pos ((hrow_iff r).2 hr)]
   · rw [if_neg hr, if_neg (fun h => hr ((hrow_iff r).1 h))]
 
-/-- The labels adjacent to c. -/
-def N (c : Fin 6) : Finset (Fin 6) := univ.filter (fun y => adjB c y = true)
-
-lemma sum_N (c : Fin 6) (F : Fin 6 → ℕ) :
-    ∑ y ∈ N c, F y = ∑ y : Fin 6, if adjB c y = true then F y else 0 :=
-  sum_filter _ _
-
-lemma ite_and (b1 b2 : Bool) (X : ℕ) :
-    (if b1 = true then (if b2 = true then X else 0) else 0) = if (b1 && b2) = true then X else 0 := by
-  cases b1 <;> cases b2 <;> rfl
-
-/-- The sum of g over the valid rows allowed below r, enumerated entry by entry: each entry runs
-over the neighbors of the entry before it (the first over the neighbors of an entry of r), and
-the other conditions on it are tested. -/
+/-- The sum of g over the valid rows allowed below r, with each guard pruning its branch. -/
 def succSum (r : Fin 6 × Fin 6 × Fin 6 × Fin 6) (g : Fin 6 × Fin 6 × Fin 6 × Fin 6 → ℕ) : ℕ :=
-  ∑ x ∈ N r.2.1, ∑ y ∈ N x, (if adjB r.2.2.1 y = true then ∑ z ∈ N y, (if adjB r.2.2.2 z = true then ∑ u ∈ N z, g (x, y, z, u) else 0) else 0)
-
-lemma cond_split (r : Fin 6 × Fin 6 × Fin 6 × Fin 6) (x y z u : Fin 6) :
-    (okB r (x, y, z, u) && hrowB (x, y, z, u)) = (adjB r.2.1 x && ((adjB x y && (adjB r.2.2.1 y)) && ((adjB y z && (adjB r.2.2.2 z)) && (adjB z u)))) := by
-  simp only [okB, hrowB]
-  generalize adjB r.2.1 x = b0
-  generalize adjB r.2.2.1 y = b1
-  generalize adjB r.2.2.2 z = b2
-  generalize adjB x y = b3
-  generalize adjB y z = b4
-  generalize adjB z u = b5
-  revert b0 b1 b2 b3 b4 b5
-  decide
+  ∑ x, if adjB r.2.1 x = true then
+    ∑ y, if adjB x y = true ∧ adjB r.2.2.1 y = true then
+      ∑ z, if adjB y z = true ∧ adjB r.2.2.2 z = true then
+        ∑ u, if adjB z u = true then g (x, y, z, u) else 0
+      else 0
+    else 0
+  else 0
 
 lemma succ_eq (r : Fin 6 × Fin 6 × Fin 6 × Fin 6) (hr : hrowB r = true) (g : Fin 6 × Fin 6 × Fin 6 × Fin 6 → ℕ)
     (hg : ∀ s, hrowB s = false → g s = 0) :
     (∑ s : Fin 6 × Fin 6 × Fin 6 × Fin 6, if hrow r ∧ ok r s then g s else 0) = succSum r g := by
-  have e1 : ∀ s : Fin 6 × Fin 6 × Fin 6 × Fin 6, (if hrow r ∧ ok r s then g s else 0) =
-      if (okB r s && hrowB s) = true then g s else 0 := by
-    intro s
-    by_cases hs : hrowB s = true
-    · simp [hrow_iff, ok_iff, hr, hs]
-    · have h0 : g s = 0 := hg s (by simpa using hs)
-      simp [h0]
-  rw [sum_congr rfl (fun s _ => e1 s)]
-  simp only [Fintype.sum_prod_type]
+  have hr' : hrow r := (hrow_iff r).2 hr
   unfold succSum
-  simp only [sum_N, ite_and]
-  refine sum_congr rfl (fun x _ => ?_)
-  by_cases h0 : adjB r.2.1 x = true
-  · rw [if_pos h0]
-    refine sum_congr rfl (fun y _ => ?_)
-    by_cases h1 : (adjB x y && (adjB r.2.2.1 y)) = true
-    · rw [if_pos h1]
-      refine sum_congr rfl (fun z _ => ?_)
-      by_cases h2 : (adjB y z && (adjB r.2.2.2 z)) = true
-      · rw [if_pos h2]
-        refine sum_congr rfl (fun u _ => ?_)
-        by_cases h3 : adjB z u = true
-        · rw [if_pos h3]
-          simp [cond_split, h0, h1, h2, h3]
-        · rw [if_neg h3]
-          simp [cond_split, h0, h1, h2, h3]
-      · rw [if_neg h2]
-        refine sum_eq_zero (fun u _ => ?_)
-        simp [cond_split, h0, h1, h2]
-    · rw [if_neg h1]
-      refine sum_eq_zero (fun z _ => sum_eq_zero (fun u _ => ?_))
-      simp [cond_split, h0, h1]
-  · rw [if_neg h0]
-    refine sum_eq_zero (fun y _ => sum_eq_zero (fun z _ => sum_eq_zero (fun u _ => ?_)))
-    simp [cond_split, h0]
-def z : Fin 6 → ℕ := 0
-def ra (x y z : ℕ) : Fin 6 → ℕ := ![0, x, y, z, 0, 0]
-def rb (x y z : ℕ) : Fin 6 → ℕ := ![x, y, 0, 0, 0, z]
-def rc (x y z : ℕ) : Fin 6 → ℕ := ![0, x, 0, y, 0, z]
-def rd (x y z : ℕ) : Fin 6 → ℕ := ![x, 0, y, 0, z, 0]
-def re (x y z : ℕ) : Fin 6 → ℕ := ![0, 0, x, y, z, 0]
-def rf (x y z : ℕ) : Fin 6 → ℕ := ![x, 0, 0, 0, y, z]
-
-abbrev v : Fin 6 → Fin 6 → ℕ := ![z, z, z, z, z, z]
-
-/-- W(1, r) as a table (0 for an invalid row). -/
-def tab1 : Fin 6 → Fin 6 → Fin 6 → Fin 6 → ℕ :=
-  ![![v,
-      ![ra 42 30 42, z, rb 30 42 42, z, rc 51 42 42, z],
-      ![ra 30 42 42, rd 30 42 42, z, z, z, re 51 42 42],
-      ![ra 42 42 51, z, z, z, rc 42 42 30, re 42 42 30],
-      v,
-      v],
-    ![![z, rd 42 30 42, rb 42 30 42, rf 51 42 42, z, z],
-      v,
-      ![ra 30 42 42, rd 30 42 42, z, z, z, re 51 42 42],
-      v,
-      ![z, rd 42 42 51, z, rf 42 42 30, z, re 42 30 42],
-      v],
-    ![![z, rd 42 30 42, rb 42 30 42, rf 51 42 42, z, z],
-      ![ra 42 30 42, z, rb 30 42 42, z, rc 51 42 42, z],
-      v,
-      v,
-      v,
-      ![z, z, rb 42 42 51, rf 42 30 42, rc 42 30 42, z]],
-    ![![z, rd 42 30 42, rb 42 30 42, rf 51 42 42, z, z],
-      v,
-      v,
-      v,
-      ![z, rd 42 42 51, z, rf 42 42 30, z, re 42 30 42],
-      ![z, z, rb 42 42 51, rf 42 30 42, rc 42 30 42, z]],
-    ![v,
-      ![ra 42 30 42, z, rb 30 42 42, z, rc 51 42 42, z],
-      v,
-      ![ra 42 42 51, z, z, z, rc 42 42 30, re 42 42 30],
-      v,
-      ![z, z, rb 42 42 51, rf 42 30 42, rc 42 30 42, z]],
-    ![v,
-      v,
-      ![ra 30 42 42, rd 30 42 42, z, z, z, re 51 42 42],
-      ![ra 42 42 51, z, z, z, rc 42 42 30, re 42 42 30],
-      ![z, rd 42 42 51, z, rf 42 42 30, z, re 42 30 42],
-      v]]
-
-/-- W(2, r) as a table (0 for an invalid row). -/
-def tab2 : Fin 6 → Fin 6 → Fin 6 → Fin 6 → ℕ :=
-  ![![v,
-      ![ra 1701 1203 1722, z, rb 1203 1701 1722, z, rc 2085 1701 1701, z],
-      ![ra 1203 1701 1722, rd 1203 1701 1722, z, z, z, re 2085 1701 1701],
-      ![ra 1701 1701 2085, z, z, z, rc 1722 1701 1203, re 1722 1701 1203],
-      v,
-      v],
-    ![![z, rd 1701 1203 1722, rb 1701 1203 1722, rf 2085 1701 1701, z, z],
-      v,
-      ![ra 1203 1701 1722, rd 1203 1701 1722, z, z, z, re 2085 1701 1701],
-      v,
-      ![z, rd 1701 1701 2085, z, rf 1722 1701 1203, z, re 1722 1203 1701],
-      v],
-    ![![z, rd 1701 1203 1722, rb 1701 1203 1722, rf 2085 1701 1701, z, z],
-      ![ra 1701 1203 1722, z, rb 1203 1701 1722, z, rc 2085 1701 1701, z],
-      v,
-      v,
-      v,
-      ![z, z, rb 1701 1701 2085, rf 1722 1203 1701, rc 1722 1203 1701, z]],
-    ![![z, rd 1701 1203 1722, rb 1701 1203 1722, rf 2085 1701 1701, z, z],
-      v,
-      v,
-      v,
-      ![z, rd 1701 1701 2085, z, rf 1722 1701 1203, z, re 1722 1203 1701],
-      ![z, z, rb 1701 1701 2085, rf 1722 1203 1701, rc 1722 1203 1701, z]],
-    ![v,
-      ![ra 1701 1203 1722, z, rb 1203 1701 1722, z, rc 2085 1701 1701, z],
-      v,
-      ![ra 1701 1701 2085, z, z, z, rc 1722 1701 1203, re 1722 1701 1203],
-      v,
-      ![z, z, rb 1701 1701 2085, rf 1722 1203 1701, rc 1722 1203 1701, z]],
-    ![v,
-      v,
-      ![ra 1203 1701 1722, rd 1203 1701 1722, z, z, z, re 2085 1701 1701],
-      ![ra 1701 1701 2085, z, z, z, rc 1722 1701 1203, re 1722 1701 1203],
-      ![z, rd 1701 1701 2085, z, rf 1722 1701 1203, z, re 1722 1203 1701],
-      v]]
+  simp only [Fintype.sum_prod_type]
+  refine sum_congr rfl fun x _ => ?_
+  split_ifs
+  · refine sum_congr rfl fun y _ => ?_
+    split_ifs
+    · refine sum_congr rfl fun z _ => ?_
+      split_ifs
+      · exact sum_congr rfl fun u _ => by split_ifs <;> simp_all [ok_iff, okB, hrowB]
+      · exact sum_eq_zero fun u _ => by split_ifs <;> simp_all [ok_iff, okB, hrowB]
+    · exact sum_eq_zero fun z _ => sum_eq_zero fun u _ => by split_ifs <;> simp_all [ok_iff, okB, hrowB]
+  · exact sum_eq_zero fun y _ => sum_eq_zero fun z _ => sum_eq_zero fun u _ => by split_ifs <;> simp_all [ok_iff, okB, hrowB]
 
 /-- W(1, r). -/
-def dtab (r : Fin 6 × Fin 6 × Fin 6 × Fin 6) : ℕ := if hrowB r = true then tab1 r.1 r.2.1 r.2.2.1 r.2.2.2 else 0
+def dtab (r : Fin 6 × Fin 6 × Fin 6 × Fin 6) : ℕ :=
+  if hrowB r = true then succSum r (fun s => if hrowB s = true then 1 else 0) else 0
 
 /-- W(2, r). -/
-def dtab2 (r : Fin 6 × Fin 6 × Fin 6 × Fin 6) : ℕ := if hrowB r = true then tab2 r.1 r.2.1 r.2.2.1 r.2.2.2 else 0
-
-lemma one_check : ∀ x y : Fin 6, adjB x y = true → ∀ z : Fin 6, adjB y z = true →
-    ∀ u : Fin 6, adjB z u = true →
-    succSum (x, y, z, u) (fun s => if hrowB s = true then 1 else 0) = dtab (x, y, z, u) := by
-  decide +kernel
-
-lemma two_check : ∀ x y : Fin 6, adjB x y = true → ∀ z : Fin 6, adjB y z = true →
-    ∀ u : Fin 6, adjB z u = true → succSum (x, y, z, u) dtab = dtab2 (x, y, z, u) := by
-  decide +kernel
+def dtab2 (r : Fin 6 × Fin 6 × Fin 6 × Fin 6) : ℕ := if hrowB r = true then succSum r dtab else 0
 
 lemma base_check : ∀ x y : Fin 6, adjB x y = true → ∀ z : Fin 6, adjB y z = true →
     ∀ u : Fin 6, adjB z u = true →
@@ -361,10 +225,7 @@ lemma W_zero_fun : W 0 = fun s => if hrowB s = true then 1 else 0 := funext W_ze
 lemma W_one (r : Fin 6 × Fin 6 × Fin 6 × Fin 6) : W 1 r = dtab r := by
   by_cases hr : hrowB r = true
   · rw [W_succ, succ_eq r hr (W 0) (W_invalid 0), W_zero_fun]
-    obtain ⟨x, y, z, u⟩ := r
-    have h := hr
-    simp only [hrowB, Bool.and_eq_true] at h
-    exact one_check x y h.1 z h.2.1 u h.2.2
+    simp [dtab, hr]
   · have hf : hrowB r = false := by simpa using hr
     rw [W_invalid 1 r hf]
     simp [dtab, hf]
@@ -374,10 +235,7 @@ lemma W_one_fun : W 1 = dtab := funext W_one
 lemma W_two (r : Fin 6 × Fin 6 × Fin 6 × Fin 6) : W 2 r = dtab2 r := by
   by_cases hr : hrowB r = true
   · rw [show W 2 r = W (1 + 1) r from rfl, W_succ, succ_eq r hr (W 1) (W_invalid 1), W_one_fun]
-    obtain ⟨x, y, z, u⟩ := r
-    have h := hr
-    simp only [hrowB, Bool.and_eq_true] at h
-    exact two_check x y h.1 z h.2.1 u h.2.2
+    simp [dtab2, hr]
   · have hf : hrowB r = false := by simpa using hr
     rw [W_invalid 2 r hf]
     simp [dtab2, hf]
@@ -460,11 +318,7 @@ theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) 
   · simp [a_one, a_two] <;> norm_num
   · have h := a_rec' n
     have hq : ((a (n + 3) : ℕ) : ℚ) = 41 * a (n + 2) - 16 * a (n + 1) := mod_cast h
-    simp only [show ¬ (n + 3 = 0) by omega, show ¬ (n + 3 - 1 = 0) by omega, if_false,
-      show 1 ≤ n + 3 by omega, show 2 ≤ n + 3 by omega, if_true, show ¬ (n + 3 = 1) by omega,
-      show ¬ (n + 3 = 2) by omega, show n + 3 - 1 = n + 2 by omega,
-      show n + 3 - 2 = n + 1 by omega, show ¬ (n + 2 = 0) by omega,
-      show ¬ (n + 1 = 0) by omega]
+    simp
     linear_combination hq
 
 /-- The bracket of Barker's closed form. -/
@@ -535,17 +389,7 @@ theorem closed_form : ∀ n : ℕ, 1 ≤ n → (a n : ℝ) =
     hm, div_self (by positivity)]
   linear_combination hk
 
-/-- Both of Barker's conjectures. -/
-theorem conjecture :
-    PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) *
-      (1 - 41 * X + 16 * X ^ 2) = 9 * X * (3 - 2 * X) ∧
-    ∀ n : ℕ, 1 ≤ n → (a n : ℝ) =
-      3 * sqrt (3 / 11) * 2 ^ (-4 - (n : ℤ)) *
-        ((41 - 7 * sqrt 33) ^ n * (-1 + sqrt 33) +
-        (1 + sqrt 33) * (41 + 7 * sqrt 33) ^ n) :=
-  ⟨gf, closed_form⟩
-
 end OMA.S_oeis_a223552
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a223552.main :=
-  OMA.S_oeis_a223552.conjecture
+  ⟨OMA.S_oeis_a223552.gf, OMA.S_oeis_a223552.closed_form⟩
