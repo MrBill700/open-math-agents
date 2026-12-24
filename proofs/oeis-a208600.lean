@@ -59,7 +59,7 @@ lemma shift_card (k n : ℕ) :
       #{f ∈ Fintype.piFinset (fun _ : Fin k => range (2 * n + 1)) | ∑ i, f i = k * n} := by
   refine Finset.card_nbij' (fun f i => (f i + n).toNat) (fun g i => (g i : ℤ) - n) ?_ ?_ ?_ ?_
   · intro f hf
-    simp only [coe_filter, Fintype.mem_piFinset, mem_Icc, Set.mem_ofPred_eq] at hf
+    simp at hf
     simp only [coe_filter, Fintype.mem_piFinset, mem_range, Set.mem_ofPred_eq]
     refine ⟨fun i => by have := hf.1 i; omega, ?_⟩
     have h2 : ((∑ i, (f i + n).toNat : ℕ) : ℤ) = k * n := by
@@ -76,7 +76,7 @@ lemma shift_card (k n : ℕ) :
     push_cast at this
     rw [this]; simp
   · intro f hf
-    simp only [coe_filter, Fintype.mem_piFinset, mem_Icc, Set.mem_ofPred_eq] at hf
+    simp at hf
     funext i; have := hf.1 i; simp only; omega
   · intro g hg
     funext i; simp
@@ -190,72 +190,39 @@ lemma fix0 (n : ℕ) : #{f ∈ S6 n | ∑ i, f i = 0 ∧ ∀ i, f (i + 0) = f i}
     #{f ∈ Fintype.piFinset (fun _ : Fin 6 => Icc (-(n : ℤ)) n) | ∑ i, f i = 0} := by
   congr 1; ext f; simp
 
-lemma fix1 (n : ℕ) : #{f ∈ S6 n | ∑ i, f i = 0 ∧ ∀ i, f (i + 1) = f i} = 1 := by
+lemma fixA (n : ℕ) (g : Fin 6) (hg : g = 1 ∨ g = 5) :
+    #{f ∈ S6 n | ∑ i, f i = 0 ∧ ∀ i, f (i + g) = f i} = 1 := by
   rw [Finset.card_eq_one]; refine ⟨0, ?_⟩
   ext f
   simp only [mem_filter, mem_singleton]
   constructor
   · rintro ⟨-, hs, h⟩
     have h0 := h 0; have h1 := h 1; have h2 := h 2; have h3 := h 3; have h4 := h 4
-    simp [Fin.sum_univ_six] at hs h0 h1 h2 h3 h4
-    funext i; fin_cases i <;> simp <;> omega
+    rcases hg with rfl | rfl <;> simp [Fin.sum_univ_six] at hs h0 h1 h2 h3 h4 <;>
+      funext i <;> fin_cases i <;> simp <;> omega
   · rintro rfl; simp [Fintype.mem_piFinset]
 
-lemma fix5 (n : ℕ) : #{f ∈ S6 n | ∑ i, f i = 0 ∧ ∀ i, f (i + 5) = f i} = 1 := by
-  rw [Finset.card_eq_one]; refine ⟨0, ?_⟩
-  ext f
-  simp only [mem_filter, mem_singleton]
-  constructor
-  · rintro ⟨-, hs, h⟩
-    have h0 := h 0; have h1 := h 1; have h2 := h 2; have h3 := h 3; have h4 := h 4
-    simp [Fin.sum_univ_six] at hs h0 h1 h2 h3 h4
-    funext i; fin_cases i <;> simp <;> omega
-  · rintro rfl; simp [Fintype.mem_piFinset]
-
-
-lemma fix2 (n : ℕ) : #{f ∈ S6 n | ∑ i, f i = 0 ∧ ∀ i, f (i + 2) = f i} = 2 * n + 1 := by
+lemma fixB (n : ℕ) (g : Fin 6) (hg : g = 2 ∨ g = 4) :
+    #{f ∈ S6 n | ∑ i, f i = 0 ∧ ∀ i, f (i + g) = f i} = 2 * n + 1 := by
   have : #(Icc (-(n : ℤ)) n) = 2 * n + 1 := by rw [Int.card_Icc]; omega
   rw [← this]
   refine Finset.card_nbij' (fun f => f 0) (fun a => ![a, -a, a, -a, a, -a]) ?_ ?_ ?_ ?_
   · intro f hf
-    simp only [coe_filter, Fintype.mem_piFinset, mem_Icc, Set.mem_ofPred_eq] at hf
+    simp at hf
     simpa using hf.1 0
   · intro x hx
     simp only [coe_Icc, Set.mem_Icc] at hx
-    simp only [coe_filter, Fintype.mem_piFinset, mem_Icc, Set.mem_ofPred_eq]
+    simp
     refine ⟨fun i => ?_, ?_, fun i => ?_⟩
     · fin_cases i <;> simp <;> omega
     · simp [Fin.sum_univ_six]
-    · fin_cases i <;> simp
+    · rcases hg with rfl | rfl <;> fin_cases i <;> simp
   · intro f hf
-    simp only [coe_filter, Fintype.mem_piFinset, mem_Icc, Set.mem_ofPred_eq] at hf
+    simp at hf
     obtain ⟨-, hs, h⟩ := hf
     have h0 := h 0; have h1 := h 1; have h2 := h 2; have h3 := h 3; have h4 := h 4
-    simp [Fin.sum_univ_six] at hs h0 h1 h2 h3 h4
-    funext i; fin_cases i <;> simp <;> omega
-  · intro x hx; simp
-
-lemma fix4 (n : ℕ) : #{f ∈ S6 n | ∑ i, f i = 0 ∧ ∀ i, f (i + 4) = f i} = 2 * n + 1 := by
-  have : #(Icc (-(n : ℤ)) n) = 2 * n + 1 := by rw [Int.card_Icc]; omega
-  rw [← this]
-  refine Finset.card_nbij' (fun f => f 0) (fun a => ![a, -a, a, -a, a, -a]) ?_ ?_ ?_ ?_
-  · intro f hf
-    simp only [coe_filter, Fintype.mem_piFinset, mem_Icc, Set.mem_ofPred_eq] at hf
-    simpa using hf.1 0
-  · intro x hx
-    simp only [coe_Icc, Set.mem_Icc] at hx
-    simp only [coe_filter, Fintype.mem_piFinset, mem_Icc, Set.mem_ofPred_eq]
-    refine ⟨fun i => ?_, ?_, fun i => ?_⟩
-    · fin_cases i <;> simp <;> omega
-    · simp [Fin.sum_univ_six]
-    · fin_cases i <;> simp
-  · intro f hf
-    simp only [coe_filter, Fintype.mem_piFinset, mem_Icc, Set.mem_ofPred_eq] at hf
-    obtain ⟨-, hs, h⟩ := hf
-    have h0 := h 0; have h1 := h 1; have h2 := h 2; have h3 := h 3; have h4 := h 4
-    have h5 := h 5
-    simp [Fin.sum_univ_six] at hs h0 h1 h2 h3 h4 h5
-    funext i; fin_cases i <;> simp <;> omega
+    rcases hg with rfl | rfl <;> simp [Fin.sum_univ_six] at hs h0 h1 h2 h3 h4 <;>
+      funext i <;> fin_cases i <;> simp <;> omega
   · intro x hx; simp
 
 lemma fix3 (n : ℕ) : #{f ∈ S6 n | ∑ i, f i = 0 ∧ ∀ i, f (i + 3) = f i} =
@@ -263,7 +230,7 @@ lemma fix3 (n : ℕ) : #{f ∈ S6 n | ∑ i, f i = 0 ∧ ∀ i, f (i + 3) = f i}
   refine Finset.card_nbij' (fun f => ![f 0, f 1, f 2]) (fun x => ![x 0, x 1, x 2, x 0, x 1, x 2])
     ?_ ?_ ?_ ?_
   · intro f hf
-    simp only [coe_filter, Fintype.mem_piFinset, mem_Icc, Set.mem_ofPred_eq] at hf ⊢
+    simp at hf ⊢
     obtain ⟨hb, hs, h⟩ := hf
     have h0 := h 0; have h1 := h 1; have h2 := h 2
     simp [Fin.sum_univ_six] at hs h0 h1 h2
@@ -279,26 +246,13 @@ lemma fix3 (n : ℕ) : #{f ∈ S6 n | ∑ i, f i = 0 ∧ ∀ i, f (i + 3) = f i}
     · simp [Fin.sum_univ_six]; omega
     · fin_cases i <;> simp
   · intro f hf
-    simp only [coe_filter, Fintype.mem_piFinset, mem_Icc, Set.mem_ofPred_eq] at hf
+    simp at hf
     obtain ⟨-, hs, h⟩ := hf
     have h0 := h 0; have h1 := h 1; have h2 := h 2
     simp at h0 h1 h2
     funext i; fin_cases i <;> simp <;> omega
   · intro x hx
     funext i; fin_cases i <;> simp
-
-lemma a_formula (n : ℕ) (hn : 1 ≤ n) :
-    (a n : ℚ) = (((6 * n + 5).choose 5 : ℚ) - 6 * ((4 * n + 4).choose 5 : ℚ) +
-        15 * ((2 * n + 3).choose 5 : ℚ) + (3 * n ^ 2 + 3 * n + 1) + 4 * n + 4) / 6 := by
-  have hb := burnside n
-  rw [Fin.sum_univ_six] at hb
-  simp only [fix_card] at hb
-  rw [fix0, fix1, fix2, fix3, fix4, fix5] at hb
-  have hq : ((a n * 6 : ℕ) : ℚ) = _ := congrArg (fun x : ℕ => (x : ℚ)) hb.symm
-  push_cast at hq
-  rw [T6 n hn, T3 n hn] at hq
-  linear_combination hq / 6
-
 
 noncomputable def P (x : ℚ) : ℚ :=
   ((6 * x + 5) * (6 * x + 4) * (6 * x + 3) * (6 * x + 2) * (6 * x + 1) / 120 -
@@ -307,13 +261,17 @@ noncomputable def P (x : ℚ) : ℚ :=
     (3 * x ^ 2 + 3 * x + 1) + 4 * x + 4) / 6
 
 lemma aP (n : ℕ) (hn : 1 ≤ n) : (a n : ℚ) = P n := by
-  rw [a_formula n hn, choose_five, choose_five, choose_five, P]
-  push_cast
-  ring
-
-lemma coeff_mk_mul_X_pow (f : ℕ → ℚ) (j k : ℕ) :
-    coeff k (PowerSeries.mk f * X ^ j) = if j ≤ k then f (k - j) else 0 := by
-  rw [coeff_mul_X_pow', PowerSeries.coeff_mk]
+  have hb := burnside n
+  rw [Fin.sum_univ_six] at hb
+  simp only [fix_card] at hb
+  rw [fix0, fixA n 1 (.inl rfl), fixB n 2 (.inl rfl), fix3, fixB n 4 (.inr rfl),
+    fixA n 5 (.inr rfl)] at hb
+  have hq : ((a n * 6 : ℕ) : ℚ) = _ := congrArg (fun x : ℕ => (x : ℚ)) hb.symm
+  push_cast at hq
+  rw [T6 n hn, T3 n hn] at hq
+  simp only [choose_five, P] at hq ⊢
+  push_cast at hq ⊢
+  linear_combination hq / 6
 
 end OMA.Helpers_a208600
 
@@ -331,33 +289,15 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a208600.main := by
       simp only [map_ofNat]; ring
     rw [e, e2]
     ext k
-    simp only [map_sub, map_add, coeff_C_mul, coeff_mk_mul_X_pow, coeff_X_pow]
+    simp only [map_sub, map_add, coeff_C_mul, coeff_mul_X_pow', coeff_mk, coeff_X_pow]
     by_cases hk : k ≤ 6
     · interval_cases k <;> simp [hf, aP, P] <;> norm_num
     · obtain ⟨m, rfl⟩ : ∃ m, k = m + 7 := ⟨k - 7, by omega⟩
-      simp only [show 0 ≤ m + 7 by omega, show 1 ≤ m + 7 by omega, show 2 ≤ m + 7 by omega,
-        show 3 ≤ m + 7 by omega, show 4 ≤ m + 7 by omega, show 5 ≤ m + 7 by omega,
-        show 6 ≤ m + 7 by omega, if_true, show m + 7 - 0 = m + 7 from rfl,
-        show m + 7 - 1 = m + 6 from rfl, show m + 7 - 2 = m + 5 from rfl,
-        show m + 7 - 3 = m + 4 from rfl, show m + 7 - 4 = m + 3 from rfl,
-        show m + 7 - 5 = m + 2 from rfl, show m + 7 - 6 = m + 1 from rfl, hf]
-      simp only [Nat.add_eq_zero_iff, OfNat.ofNat_ne_zero, one_ne_zero, and_false, if_false,
-        show m + 7 ≠ 1 by omega, show m + 7 ≠ 2 by omega, show m + 7 ≠ 3 by omega,
-        show m + 7 ≠ 4 by omega, show m + 7 ≠ 5 by omega, show m + 7 ≠ 6 by omega]
-      rw [aP _ (by omega), aP _ (by omega), aP _ (by omega), aP _ (by omega), aP _ (by omega),
-        aP _ (by omega), aP _ (by omega)]
-      simp only [P]; push_cast; ring
+      simp (disch := omega) [hf, aP, P]
+      ring
   · intro n hn
     obtain ⟨m, rfl⟩ : ∃ m, n = m + 7 := ⟨n - 7, by omega⟩
-    simp only [show m + 7 - 1 = m + 6 from rfl, show m + 7 - 2 = m + 5 from rfl,
-      show m + 7 - 3 = m + 4 from rfl, show m + 7 - 4 = m + 3 from rfl,
-      show m + 7 - 5 = m + 2 from rfl, show m + 7 - 6 = m + 1 from rfl]
-    have key : (((OMA.S_oeis_a208600.a (m + 7) : ℤ)) : ℚ) =
-        ((6 * OMA.S_oeis_a208600.a (m + 6) - 15 * OMA.S_oeis_a208600.a (m + 5) +
-          20 * OMA.S_oeis_a208600.a (m + 4) - 15 * OMA.S_oeis_a208600.a (m + 3) +
-          6 * OMA.S_oeis_a208600.a (m + 2) - OMA.S_oeis_a208600.a (m + 1) : ℤ) : ℚ) := by
-      push_cast
-      rw [aP _ (by omega), aP _ (by omega), aP _ (by omega), aP _ (by omega), aP _ (by omega),
-        aP _ (by omega), aP _ (by omega)]
-      simp only [P]; push_cast; ring
-    exact_mod_cast key
+    apply Int.cast_injective (α := ℚ)
+    push_cast
+    simp (disch := omega) [aP, P]
+    ring
